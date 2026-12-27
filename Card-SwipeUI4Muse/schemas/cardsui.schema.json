@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Card-SwipeUI4Muse-definition-schema/1",
+  "type": "object",
+  "required": [
+    "package",
+    "card_model",
+    "deck",
+    "rendering",
+    "swipe_mechanics",
+    "decision_semantics",
+    "result_display",
+    "spaces_contract",
+    "readback_protocol",
+    "routine_reports",
+    "important_rules",
+    "email_draft_rule",
+    "calendar_rules",
+    "performance_rules",
+    "config_bindings"
+  ],
+  "properties": {
+    "package": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "definition_id"
+      ],
+      "properties": {
+        "name": {
+          "const": "Card-SwipeUI4Muse"
+        }
+      }
+    },
+    "card_model": {
+      "type": "object",
+      "required": [
+        "fields",
+        "text_limits"
+      ],
+      "properties": {
+        "text_limits": {
+          "type": "object",
+          "required": [
+            "title",
+            "body",
+            "note"
+          ],
+          "properties": {
+            "title": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "body": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "note": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
+    "deck": {
+      "type": "object",
+      "required": [
+        "geometry"
+      ],
+      "properties": {
+        "geometry": {
+          "type": "object",
+          "required": [
+            "card_width_ratio_of_deck",
+            "card_aspect_width_to_height",
+            "stack_offset_px",
+            "stack_scale_step"
+          ],
+          "properties": {
+            "card_width_ratio_of_deck": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "card_aspect_width_to_height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      }
+    },
+    "rendering": {
+      "type": "object",
+      "required": [
+        "palettes",
+        "semantic_colours_fixed",
+        "fonts_px"
+      ],
+      "properties": {
+        "palettes": {
+          "type": "object",
+          "required": [
+            "normal",
+            "important",
+            "reminder"
+          ]
+        },
+        "fonts_px": {
+          "type": "object",
+          "required": [
+            "title",
+            "body",
+            "instruction_input"
+          ]
+        }
+      }
+    },
+    "spaces_contract": {
+      "type": "object",
+      "required": [
+        "proposals_space",
+        "reminders_space"
+      ]
+    },
+    "config_bindings": {
+      "type": "object",
+      "minProperties": 20
+    }
+  },
+  "additionalProperties": true
+}

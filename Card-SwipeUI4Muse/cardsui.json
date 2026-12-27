@@ -1,0 +1,232 @@
+{
+  "authority": "This JSON is the single source of truth for behaviour. Where prose documents and this file differ, this file governs.",
+  "calendar_rules": {
+    "approval_first": "No calendar event is ever added without the user's approval of the corresponding card.",
+    "authority": "The calendar named by config.calendar_authority is authoritative; any other calendar is supplementary.",
+    "colour": "Registered events use the colour identified by config.calendar_colour_id.",
+    "title_suffix": "config.calendar_title_suffix is appended to the title of every event the agent registers."
+  },
+  "card_model": {
+    "fields": {
+      "body": "The detail the user needs in order to decide (target, scope, effect, source summary).",
+      "due": "Optional deadline (ISO 8601). Used for ordering and for the importance rule.",
+      "id": "Stable unique identifier of the card within its Space.",
+      "important": "Boolean. Important cards are rendered on the important palette and ordered before normal cards.",
+      "link": "A URL opening the source of the card (the mail message, the calendar event) in its own application.",
+      "mode": "One of 'proposal' or 'reminder'. Decides the card's palette and the meaning of a swipe.",
+      "note": "Caveats; may be an empty string.",
+      "tag": "Short classification label shown on the card (e.g. the card's sequence or kind).",
+      "title": "One line stating the proposal or reminder itself."
+    },
+    "text_limits": {
+      "body": 160,
+      "counting": "By Unicode code points.",
+      "ellipsis": "…",
+      "enforcement": "Applied at render time inside the deck builder (truncate before drawing). Text passed in longer than a limit is cut at the limit and closed with the ellipsis; there is no alternate untruncated rendering path. The result summary shows the truncated title as well.",
+      "hard_guard": "The card element carries overflow:hidden, so neither text nor the instruction box can ever spill outside the card's drawing area.",
+      "note": 40,
+      "title": 36
+    }
+  },
+  "commands": {
+    "reselect": "config.command_reselect: re-display the most recent deck, rebuilt from its deck file so it can be decided again; where instructions conflict, the latest instruction governs.",
+    "task_table": "config.command_task_table: display a table of the judgement results per item, reflecting the latest instructions."
+  },
+  "config_bindings": {
+    "accent_css_variable": "config.accent_css_variable",
+    "backlog_age_days": "config.backlog_age_days",
+    "backlog_threshold": "config.backlog_threshold",
+    "calendar_authority": "config.calendar_authority",
+    "calendar_colour_id": "config.calendar_colour_id",
+    "calendar_title_suffix": "config.calendar_title_suffix",
+    "command_reselect": "config.command_reselect",
+    "command_task_table": "config.command_task_table",
+    "duty_event_markers": "config.duty_event_markers",
+    "important_chip_label": "config.important_chip_label",
+    "important_rules": "config.important_rules",
+    "instruction_label": "config.instruction_label",
+    "instruction_placeholder": "config.instruction_placeholder",
+    "intro_line": "config.intro_line",
+    "labels": "config.labels",
+    "max_cards_per_deck": "config.max_cards_per_deck",
+    "on_accent_css_variable": "config.on_accent_css_variable",
+    "progress_done_format": "config.progress_done_format",
+    "progress_format": "config.progress_format",
+    "readback_triggers": "config.readback_triggers",
+    "reminder_important_chip_label": "config.reminder_important_chip_label",
+    "report_schedule": "config.report_schedule",
+    "result_footer_note": "config.result_footer_note",
+    "result_heading": "config.result_heading",
+    "spaces": "config.spaces"
+  },
+  "decision_semantics": {
+    "instruction_box": {
+      "effect": "Text entered in a card's one-line instruction box counts as approval of that card's proposal in whole or in part, exactly as the text says, AND as an additional instruction to the agent for that item, regardless of swipe direction. Pressing Enter in the box, or swiping either way with text in it, submits the card with decision 'instructed' and the text stored as its note.",
+      "future_effect": "The content of instructions is also reflected in future proposals, not only in that item's execution. Past instruction notes are kept with the recorded decisions in the proposals Space and consulted when composing new decks.",
+      "label": "config.instruction_label",
+      "placeholder": "config.instruction_placeholder",
+      "reminder_exception": "A reminder card submitted WITH an instruction is NOT treated as done: it is treated as snoozed, and the agent processes it according to the instruction's content (for example, an instruction to remind again in two days means it is not shown that evening and returns in two days). Its result line uses the snooze label."
+    },
+    "proposal": {
+      "left": "rejected",
+      "right": "approved"
+    },
+    "reminder": {
+      "left": "snoozed",
+      "right": "done"
+    },
+    "state_record": "Decisions persist in the deck widget's state as {decisions: {card_id: {d: 'approved'|'rejected'|'instructed', note: string}}, idx: number}. For reminder cards the stored values are unchanged ('approved' means done, 'rejected' means snoozed)."
+  },
+  "deck": {
+    "composition": "Proposals and reminders are presented together in ONE combined deck in chat. Management remains separate (two Spaces). A single item is shown as a one-card deck.",
+    "geometry": {
+      "bubble_height_clamp": "If the width-based deck would exceed the available bubble (widget viewport) height, the card shrinks, preserving the aspect ratio, until it fits. The result display is fitted the same way.",
+      "card_alignment": "centred",
+      "card_aspect_width_to_height": 1.41,
+      "card_width_ratio_of_deck": 0.88,
+      "deck_height": "card height + 2 x stack_offset_px",
+      "stack_offset_px": 18,
+      "stack_scale_step": 0.03,
+      "visible_stack": "current card plus the next two"
+    },
+    "intro_line": "The chat text directly above a deck is config.intro_line, and nothing else is placed between it and the deck.",
+    "max_cards": "config.max_cards_per_deck",
+    "no_buttons": "There are no tappable buttons for judgement anywhere in the deck. Judgement is by swipe only, so a stray tap cannot accept or trigger a proposal. Formal approvals required by the host system (sending mail, purchases, permission prompts) are NOT replaced by this UI and keep their native approval cards.",
+    "ordering": "Important cards first; within the same importance, earlier deadline first; otherwise registration order.",
+    "tips_and_options": "Tips and any proposal that would otherwise be offered as tappable button options are presented as swipe cards in this deck."
+  },
+  "email_draft_rule": "A card proposing that a mail be sent never contains the draft text itself: only a summary of the mail short enough to fit the card, plus the question of whether to create a draft. The concrete draft is presented in chat only after the card is approved, and its details are refined there. Sending still requires the host system's formal approval flow.",
+  "important_rules": {
+    "classification": "A card is important when any configured rule matches: a subject marker (config.important_rules.subject_markers), a personally-addressed body marker (config.important_rules.addressed_markers), an in-person-meeting marker (config.important_rules.meeting_markers), or a deadline within config.important_rules.deadline_within_hours hours.",
+    "routine_items": "Routine preparation offers are normal."
+  },
+  "package": {
+    "definition_id": "Card-SwipeUI4Muse/1",
+    "name": "Card-SwipeUI4Muse",
+    "purpose": "A card-type approval UI (swipe cards) with which an AI agent presents proposals and reminders to its user for judgement, together with the operating mechanism that registers the cards in two dedicated Spaces, presents them as one combined deck in routine reports, reads the decisions back, and carries out the follow-through. All user-specific values (wording, criteria, names, times) are parameters of the configuration file and never appear in this definition.",
+    "version": "1.0.0"
+  },
+  "performance_rules": [
+    "Build the DOM once (single fragment insert); cache all element references once at build time; no per-frame or per-layout DOM queries.",
+    "Define the shared transition string once; will-change: transform only on the front card.",
+    "During drag, update only the two cards directly behind the front card, by index, and only when the drag progress changes materially.",
+    "All animation via requestAnimationFrame and composited transform/opacity only.",
+    "Core logic is factored into functions (palette derivation, truncation, deck construction, decision application, result rendering) separate from DOM wiring, so the logic can be executed and verified outside the browser."
+  ],
+  "readback_protocol": {
+    "promptness": "The report follows promptly whenever the user has processed cards; it is not deferred to the next routine report.",
+    "steps": [
+      "Read the latest deck's persisted decision state.",
+      "For each card, list its decision (label + title) in chat.",
+      "Execute the approved/done items at once; for items whose execution needs concrete discussion (e.g. an approved mail-draft item), bring the concrete content into chat for discussion.",
+      "Act on every instruction note and report its processing status (what was done, what remains).",
+      "Report the calendar reflection status: what was added or changed on the calendar as a result, treating instruction notes as part of the decision.",
+      "Write the decisions back to the Spaces and discard the processed cards on both sides (snoozed reminders retained)."
+    ],
+    "trigger": "The user's read-back trigger phrase (config.readback_triggers) after swiping, or an explicit request to read the deck back."
+  },
+  "rendering": {
+    "colour_source": "Every normal-card colour is derived from the host accent colour (the host theme variable named by config.accent_css_variable) via color-mix translucency. No brand colour is hard-coded for normal cards, so the deck follows any user's accent colour.",
+    "floating_look": "Deep soft black drop shadow on the front card, lighter on the rest. Corners are square (90 degrees) on cards, stamps and labels.",
+    "fonts_px": {
+      "body": 10.5,
+      "instruction_input": 16,
+      "title": 12
+    },
+    "frosted_glass": "The front card and the next card use backdrop-filter blur(8px) saturate(1.15) over the translucent fill; deeper cards use the fill without blur (performance).",
+    "palettes": {
+      "important": {
+        "base_hex": "#d42a2a",
+        "chip": "config.important_chip_label, shown at the card's top-left",
+        "color_mix_percents": {
+          "body": 50,
+          "border": 60,
+          "fill": 34,
+          "fill_strong": 44
+        }
+      },
+      "normal": {
+        "base": "accent",
+        "color_mix_percents": {
+          "body": 48,
+          "border": 55,
+          "fill": 32,
+          "fill_strong": 42
+        },
+        "text": "host on-accent variable (config.on_accent_css_variable)"
+      },
+      "reminder": {
+        "base_hex": "#2563eb",
+        "chip": "config.reminder_important_chip_label, shown at the card's top-left when the reminder card is important",
+        "color_mix_percents": {
+          "body": 48,
+          "border": 55,
+          "fill": 32,
+          "fill_strong": 42
+        }
+      }
+    },
+    "progress": "A counter (config.progress_format) beside a progress bar in the accent colour that fills as decisions are made, with one text line of margin (about 18px) above the counter inside the bubble. When all cards are decided the counter shows config.progress_done_format.",
+    "semantic_colours_fixed": {
+      "approve": "#1e9e4f",
+      "reject": "#d93a3a",
+      "reminder_done": "#f08c00",
+      "reminder_snooze": "#2563eb"
+    },
+    "wrapping": "Long unbroken strings such as URLs wrap within the card (overflow-wrap:anywhere; word-break:break-word on the body) and never overflow the card's edge."
+  },
+  "result_display": {
+    "appearance": "Fully transparent: no background, border or shadow; it reads like ordinary chat text.",
+    "footer_note": "config.result_footer_note, placed at the very bottom of the bubble, below the deck.",
+    "heading": "config.result_heading",
+    "height": "Once the results are shown, the result window's height fits the number of result lines exactly (deck height auto, never a frozen measured pixel height), and the swipe scroll lock is released so the chat scrolls normally over the finished bubble.",
+    "lines": "One line per card: the decision label (config.labels) in its semantic colour, then the (truncated) title. For an instructed reminder, the snooze label is used and the instruction note is shown."
+  },
+  "routine_reports": {
+    "backlog_notice": "If either Space holds at least config.backlog_threshold unprocessed items, or any item has sat unprocessed for at least config.backlog_age_days days, the report adds one short line naming the Space and the count. The notice is not repeated on consecutive runs for the same backlog unless it has grown.",
+    "integration": "Routine reports (config.report_schedule, e.g. a morning and an evening run) each end with ONE combined deck built from the sources below, after a brief look at the relevant schedule.",
+    "sources": [
+      "Reminders due on the relevant day (from the reminders Space, including snoozed items returning that day).",
+      "Unread mail matching the configured importance criteria (config.important_rules) or carrying a near deadline: one proposal card each, with its source link.",
+      "Mail proposing an in-person meeting (config.important_rules): an important proposal card asking whether to add the meeting to the calendar; never added without approval of that card.",
+      "Teaching or duty events on the relevant day (config.duty_event_markers in event titles): one preparation proposal card each, with the event title verbatim, its time, location and calendar link.",
+      "Schedule items found in the user's configured messaging source: one proposal card each; never added to the calendar without approval."
+    ]
+  },
+  "spaces_contract": {
+    "no_double_display": "Before presenting a deck, the agent checks both Spaces' recorded state. An item already decided is not shown again as undecided, unless the user explicitly instructs otherwise or the item's deadline is now within 24 hours.",
+    "principle": "Two Spaces are the sources of truth, one per kind. Sync between chat and the Spaces is agent-mediated; there is no instant mid-swipe bidirectional sync.",
+    "processed_card_discard": "Once a card is decided, it is processed and discarded on both sides: a decision made in chat is applied by the agent to the same card in its Space, and the card is deleted there; a decision made in a Space is applied to the chat card.",
+    "proposals_space": {
+      "actions": {
+        "addProposals": "Register one or more proposal cards (called by the agent before presenting a deck).",
+        "clearDecisions": "Clear the recorded decisions after a read-back cycle completes.",
+        "deleteProposal": "Remove a processed proposal.",
+        "getDecisions": "Read all recorded decisions, including past instruction notes.",
+        "listProposals": "List the registered proposals with their states.",
+        "recordDecision": "Write back one card's chat decision (approved / rejected / instructed with its note)."
+      },
+      "role": "Holds proposal cards and their recorded decisions."
+    },
+    "registration_rule": "Cards shown in chat are registered in their Space before presenting, without being asked.",
+    "reminders_space": {
+      "actions": {
+        "addReminder": "Register a reminder card.",
+        "decideReminder": "Write back one reminder's chat decision (done / snoozed / instructed with its note).",
+        "deleteReminder": "Remove a processed reminder.",
+        "getBoard": "Read the whole board (all reminders with states and due dates).",
+        "updateReminder": "Change a reminder's fields (e.g. its due date when an instruction reschedules it)."
+      },
+      "role": "Holds reminder cards and their states."
+    },
+    "snooze_retention": "Exception: a snoozed reminder is not discarded. It stays pending in the reminders Space and reappears in the next morning's deck; a snooze keeps its due date when it was shown ahead of that date."
+  },
+  "swipe_mechanics": {
+    "directions": "Right or flick right = the card's affirmative decision; left or flick left = its negative decision. The corresponding stamp fades in with drag distance.",
+    "fly_out": "On release the card keeps its release velocity (inertia, mild air resistance, slight gravity and rotation) and fades to fully transparent over 1000ms; it is discarded only after the fade completes. It never freezes mid-flight. The cards behind glide forward; there is no re-render on decision.",
+    "input_focus_behaviour": "While the instruction box is focused, the widget pins its internal scroll position to the top (requestAnimationFrame loop, about 700ms) and locks the document overflow inside the widget, so focusing the box never scrolls the deck. The input font size (16px) prevents mobile auto-zoom on focus.",
+    "scroll_lock": "While judging, scrolling is locked three ways (touch-action:none and overscroll-behavior:none on the widget root and cards; preventDefault in the pointer handlers; a non-passive touchmove listener on the widget root consuming every touch-move that starts inside the widget), so a swipe never scrolls the chat. The lock is released when the results are shown.",
+    "snap_back": "Below the decision threshold the card snaps back elastically.",
+    "stamp": "The decision stamp is large (28px text, 4px border, twice the original size) and appears at the centre of the card, like a seal being stamped, not at the card's edge. The reminder snooze stamp uses smaller type so the longer word fits."
+  }
+}

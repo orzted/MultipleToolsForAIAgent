@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Card-SwipeUI4Muse-config-schema/1",
+  "type": "object",
+  "required": [
+    "language",
+    "intro_line",
+    "result_heading",
+    "result_footer_note",
+    "instruction_label",
+    "instruction_placeholder",
+    "important_chip_label",
+    "reminder_important_chip_label",
+    "progress_format",
+    "progress_done_format",
+    "labels",
+    "accent_css_variable",
+    "on_accent_css_variable",
+    "max_cards_per_deck",
+    "readback_triggers",
+    "command_reselect",
+    "command_task_table",
+    "report_schedule",
+    "important_rules",
+    "duty_event_markers",
+    "calendar_title_suffix",
+    "calendar_colour_id",
+    "calendar_authority",
+    "backlog_threshold",
+    "backlog_age_days",
+    "spaces"
+  ],
+  "properties": {
+    "labels": {
+      "type": "object",
+      "required": [
+        "approved",
+        "rejected",
+        "done",
+        "snoozed",
+        "stamp_approved",
+        "stamp_rejected",
+        "stamp_done",
+        "stamp_snoozed"
+      ]
+    },
+    "max_cards_per_deck": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "important_rules": {
+      "type": "object",
+      "required": [
+        "subject_markers",
+        "addressed_markers",
+        "meeting_markers",
+        "deadline_within_hours",
+        "mail_deadline_scan_days"
+      ]
+    },
+    "spaces": {
+      "type": "object",
+      "required": [
+        "proposals",
+        "reminders"
+      ]
+    }
+  },
+  "additionalProperties": true
+}
