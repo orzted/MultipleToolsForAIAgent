@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Behaviour verification harness for dBM_Link.
+
+Usage: python3 verify.py [package_root]
+  package_root defaults to the parent directory of this script's directory.
+
+Checks:
+  1. dbm_link.json validates against schemas/dbm_link.schema.json
+     (jsonschema when importable; otherwise a minimal required-keys check).
+  2. A fresh variable store built from the field list in dbm_link.json
+     validates against schemas/dbm_link-vars.schema.json.
+  3. The store merge discipline and the fatigue-band derivation behave
+     exactly as dbm_link.json specifies. All thresholds are read FROM
+     dbm_link.json at runtime; nothing is hardcoded here.
+
+Standard library only (jsonschema is used opportunistically, never required).
+"""
+
+import copy
+import json
+import operator
+import os
+import sys
+import tempfile
+
+OPS = {
+    ">=": operator.ge,
+    ">": operator.gt,
+    "<": operator.lt,
+    "<=": operator.le,
+    "==": operator.eq,
+}
+
+RESULTS = []
+
+
+def check(name, ok, detail=""):
+    RESULTS.append((name, bool(ok), detail))
+    print(("PASS" if ok else "FAIL") + ": " + name + ((" -- " + detail) if detail else ""))
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+# --------------------------------------------------------------------------
+# Store construction from the field list in dbm_link.json
+# --------------------------------------------------------------------------
+
+def build_default_store(defn):
+    fields = defn["variable_store"]["fields"]
+
+    def build(node):
+        out = {}
+        for key, spec in node.items():
+            if isinstance(spec, dict) and "type" in spec:
+                out[key] = spec.get("const")  # const value, else None
+            elif isinstance(spec, dict):
+                out[key] = build(spec)
+            else:
+                out[key] = None
+        return out
+
+    store = build(fields)
+    # emotion.note is the fixed string defined in variable_store.emotion_note.
+    if store.get("emotion", {}).get("note") is None:
+        store["emotion"]["note"] = defn["variable_store"]["emotion_note"]
+    return store
+
+
+def load_or_create_store(path, defn):
+    """Read the store; if missing or unreadable, recreate it from the
+    fixed schema (all value fields null), per variable_store.write_discipline."""
+    try:
+        store = load_json(path)
+        if not isinstance(store, dict) or store.get("schema") != defn["variable_store"]["schema_id"]:
+            raise ValueError("not a valid store")
+        return store
+    except Exception:
+        return build_default_store(defn)
+
+
+# --------------------------------------------------------------------------
+# Band derivation, driven entirely by dbm_link.json's fatigue_bands
+# --------------------------------------------------------------------------
+
+def criterion_value(field, vitals):
+    if field == "deep_sleep_ratio":
+        deep = vitals.get("sleep_deep_minutes")
+        hours = vitals.get("sleep_hours_last_night")
+        if deep is None or hours is None or hours <= 0:
+            return None
+        return deep / (hours * 60)
+    return vitals.get(field)
+
+
+def eval_criterion(crit, vitals):
+    value = criterion_value(crit["field"], vitals)
+    if value is None:
+        return None  # null rule: the criterion is not evaluated
+    return OPS[crit["op"]](value, crit["value"])
+
+
+def derive_band(vitals, bands_def):
+    for name in bands_def["evaluation_order"]:
+        band = bands_def["bands"][name]
+        match = band["match"]
+        if match == "any":
+            if any(eval_criterion(c, vitals) is True for c in band["criteria"]):
+                return name
+        elif match == "all":
+            required = [eval_criterion(c, vitals) for c in band["required_criteria"]]
+            conditional = [eval_criterion(c, vitals) for c in band.get("conditional_criteria", [])]
+            if all(r is True for r in required) and all(c is not False for c in conditional):
+                return name
+        elif match == "fallback":
+            return name
+    return None
+
+
+# --------------------------------------------------------------------------
+# Merge discipline (read-modify-write)
+# --------------------------------------------------------------------------
+
+def merge_into_store(store, updates, now_iso, bands_def):
+    def rec(dst, src):
+        for key, val in src.items():
+            if isinstance(val, dict) and isinstance(dst.get(key), dict):
+                rec(dst[key], val)
+            else:
+                dst[key] = copy.deepcopy(val)
+
+    rec(store, updates)
+    store["updated_at"] = now_iso
+    store["emotion"]["band"] = derive_band(store["vitals"], bands_def)
+    return store
+
+
+def blank_vitals(defn):
+    return build_default_store(defn)["vitals"]
+
+
+def vitals_with(defn, **kw):
+    v = blank_vitals(defn)
+    v.update(kw)
+    return v
+
+
+# --------------------------------------------------------------------------
+# Schema validation
+# --------------------------------------------------------------------------
+
+def validate(instance, schema, label):
+    try:
+        import jsonschema
+    except ImportError:
+        jsonschema = None
+    if jsonschema is not None:
+        errors = sorted(jsonschema.Draft202012Validator(schema).iter_errors(instance),
+                        key=lambda e: list(e.path))
+        check(label + " (jsonschema)", not errors,
+              "; ".join(e.message for e in errors[:3]))
+    else:
+        required = schema.get("required", [])
+        missing = [k for k in required if k not in instance]
+        check(label + " (minimal fallback check)", not missing,
+              "missing keys: " + ", ".join(missing))
+
+
+# --------------------------------------------------------------------------
+# Main
+# --------------------------------------------------------------------------
+
+def main():
+    if len(sys.argv) > 1:
+        root = os.path.abspath(sys.argv[1])
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    print("package root: " + root)
+    defn = load_json(os.path.join(root, "dbm_link.json"))
+    defn_schema = load_json(os.path.join(root, "schemas", "dbm_link.schema.json"))
+    store_schema = load_json(os.path.join(root, "schemas", "dbm_link-vars.schema.json"))
+    config = load_json(os.path.join(root, "config.example.json"))
+    check("config.example.json parses", isinstance(config, dict))
+
+    # 1. Definition validates against its schema.
+    validate(defn, defn_schema, "dbm_link.json vs schemas/dbm_link.schema.json")
+
+    # 2. A fresh store validates against the store schema.
+    fresh = build_default_store(defn)
+    check("fresh store schema id", fresh["schema"] == defn["variable_store"]["schema_id"])
+    validate(fresh, store_schema, "fresh store vs schemas/dbm_link-vars.schema.json")
+
+    bands = defn["fatigue_bands"]
+
+    # 3. Band derivation cases (thresholds read from dbm_link.json).
+    cases = [
+        ("band: resting HR 71, sleep 10.77h, BB 85, stress 19 -> fatigued",
+         vitals_with(defn, resting_heart_rate=71, sleep_hours_last_night=10.77,
+                     body_battery_latest=85, stress_overall=19), "fatigued"),
+        ("band: BB 6 alone -> critical",
+         vitals_with(defn, body_battery_latest=6), "critical"),
+        ("band: resting HR 75 alone -> critical",
+         vitals_with(defn, resting_heart_rate=75), "critical"),
+        ("band: sleep 4.5h alone -> critical",
+         vitals_with(defn, sleep_hours_last_night=4.5), "critical"),
+        ("band: sleep 8h, resting HR 65, deep ratio 0.15, BB 80, stress 20 -> good",
+         vitals_with(defn, sleep_hours_last_night=8, resting_heart_rate=65,
+                     sleep_deep_minutes=72, body_battery_latest=80,
+                     stress_overall=20), "good"),
+        ("band: sleep 7.5h, resting HR 68, BB 40, stress 30 -> normal",
+         vitals_with(defn, sleep_hours_last_night=7.5, resting_heart_rate=68,
+                     body_battery_latest=40, stress_overall=30), "normal"),
+        ("band: BB 85 alone (all else null) -> normal",
+         vitals_with(defn, body_battery_latest=85), "normal"),
+        ("band: stress 80 alone -> critical",
+         vitals_with(defn, stress_overall=80), "critical"),
+    ]
+    for name, vitals, expected in cases:
+        got = derive_band(vitals, bands)
+        check(name, got == expected, "got %r, expected %r" % (got, expected))
+
+    # 4. Merge discipline.
+    now1 = "2030-01-01T00:00:00+09:00"
+    now2 = "2030-01-01T00:30:00+09:00"
+    store = build_default_store(defn)
+    merge_into_store(store, {"vitals": {
+        "body_battery_latest": 85, "body_battery_charged": 36,
+        "body_battery_drained": 3, "stress_overall": 19,
+        "source_dates": {"supplementary_fetched_at": now1}}}, now1, bands)
+    check("merge: supplementary fields written",
+          store["vitals"]["body_battery_latest"] == 85
+          and store["vitals"]["stress_overall"] == 19
+          and store["vitals"]["source_dates"]["supplementary_fetched_at"] == now1)
+    check("merge: updated_at set on write", store["updated_at"] == now1)
+    merge_into_store(store, {"vitals": {
+        "steps_today": 1234, "resting_heart_rate": 71}}, now2, bands)
+    check("merge: partial primary update preserves supplementary fields",
+          store["vitals"]["body_battery_latest"] == 85
+          and store["vitals"]["steps_today"] == 1234
+          and store["vitals"]["resting_heart_rate"] == 71)
+    check("merge: untouched fields preserved (token block still null)",
+          store["token"]["used_percent"] is None
+          and store["vitals"]["latest_heart_rate"] is None)
+    check("merge: band recomputed after merge (resting HR 71 -> fatigued)",
+          store["emotion"]["band"] == "fatigued",
+          "got %r" % store["emotion"]["band"])
+    validate(store, store_schema, "merged store vs schemas/dbm_link-vars.schema.json")
+
+    # 5. Missing / corrupt store is recreated from the fixed schema.
+    with tempfile.TemporaryDirectory() as td:
+        missing = os.path.join(td, "no-such-store.json")
+        recreated = load_or_create_store(missing, defn)
+        check("missing store recreated from fixed schema",
+              recreated["schema"] == defn["variable_store"]["schema_id"]
+              and recreated["vitals"]["body_battery_latest"] is None
+              and recreated["emotion"]["band"] is None)
+        corrupt = os.path.join(td, "corrupt.json")
+        with open(corrupt, "w", encoding="utf-8") as f:
+            f.write("{ this is not json")
+        recreated2 = load_or_create_store(corrupt, defn)
+        check("unreadable store recreated from fixed schema",
+              recreated2["schema"] == defn["variable_store"]["schema_id"]
+              and recreated2["token"]["checked_at"] is None)
+
+    failed = [r for r in RESULTS if not r[1]]
+    print("")
+    print("total: %d checks, %d passed, %d failed"
+          % (len(RESULTS), len(RESULTS) - len(failed), len(failed)))
+    if failed:
+        print("RESULT: FAIL")
+        return 1
+    print("RESULT: ALL CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
