@@ -1,7 +1,7 @@
 {
   "activity_analysis": {
     "activation": {
-      "condition": "enabled only when activity data can be obtained from at least one configured data source, either as per-activity session records or as daily activity aggregates",
+      "condition": "enabled only when activity data can be obtained from at least one tier of source_priority; availability is judged tier by tier, starting at rank 1",
       "when_disabled": "the activity block of the variable store keeps its null defaults, nothing is reported from it, and no other section of this definition changes behaviour; the mechanism is fully operational without this capability"
     },
     "analysis": [
@@ -11,6 +11,7 @@
       "floors climbed for the current day",
       "when session records are available, a summary of the most recent session (type, duration, distance, average pace, average heart rate, heart-rate zone distribution)"
     ],
+    "fallback_rule": "tiers are tried in rank order; a lower tier supplies only the metrics the higher tiers could not supply, never replacing a value a higher tier provided; every value keeps the source it came from, recorded in activity.source; when no tier supplies any activity data, the capability stays disabled and the activity block keeps its null defaults",
     "inputs": {
       "activity_time_breakdown": [
         "active_minutes",
@@ -32,12 +33,29 @@
     },
     "kind": "optional_capability",
     "name": "activity_performance_analysis",
-    "non_interference": "activity values never enter the fatigue-band derivation (fatigue_bands) and never alter hospitality behaviour; the band is derived from vitals exactly as specified in fatigue_bands, whether or not this capability is enabled",
+    "non_interference": "whichever tier supplies the data, activity values never enter the fatigue-band derivation (fatigue_bands) and never alter hospitality behaviour; the band is derived from vitals exactly as specified in fatigue_bands, whether or not this capability is enabled",
     "outputs": {
       "advice": "the analysis serves reporting and advice only (for example, noting progress toward the intensity goal or a long sedentary stretch)",
       "reporting": "state reports may include an activity section built from the activity block of the variable store; as with every figure in this mechanism, activity values are labelled with the source they came from and are never merged with another source's figures",
       "store_block": "activity"
     },
+    "source_priority": [
+      {
+        "provides": "session-level detail: activity type, start time, duration, distance, average pace, average heart rate and heart-rate zone distribution; the richest form of the analysis, including the latest-session summary",
+        "rank": 1,
+        "source": "per-activity session records obtained from a data source (for example a wearable device API such as Garmin)"
+      },
+      {
+        "provides": "the daily-level analysis: activity time breakdown (active / highly active / sedentary), intensity minutes, the 7-day trend of steps, distance and active energy, and floors",
+        "rank": 2,
+        "source": "daily activity aggregates obtained from a data source, when session records cannot be obtained"
+      },
+      {
+        "provides": "whatever activity metrics the platform health store holds (steps, distance, active energy, and any activity or exercise records written to it)",
+        "rank": 3,
+        "source": "the phone platform's health foundation (Apple Health on iOS, Health Connect on Android, or the platform equivalent), when neither of the above is available"
+      }
+    ],
     "source_rule": "every activity value comes from one identified source, recorded in activity.source; when both sources provide the same activity metric, the primary source governs, by the same device-precedence rule as data_sources.primary",
     "weekly_intensity_goal": {
       "config_key": "config.activity_weekly_intensity_goal_minutes",
@@ -69,7 +87,8 @@
         "rule": "when records for the same metric and period exist under more than one device node, the records of the device designated in config.primary_device_designation govern; records of other devices are not counted"
       },
       "examples": [
-        "Apple Health"
+        "Apple Health (iOS)",
+        "Health Connect (Android)"
       ],
       "kind": "phone_health_store",
       "metrics": [
@@ -80,6 +99,11 @@
         "resting_heart_rate",
         "sleep_duration_and_stages"
       ],
+      "platform_equivalents": {
+        "android": "Health Connect",
+        "ios": "Apple Health",
+        "rule": "the primary source is the phone platform's health store, whatever the platform; where this package names Apple Health, read the platform equivalent on other platforms; the metric-by-metric substitution table and the handling of metrics a platform cannot supply are in ADAPTATION.md"
+      },
       "role": "base"
     },
     "separation_rule": "figures from the two sources are always reported as each source's own, in separate fields or sections, and are never merged into a single figure",

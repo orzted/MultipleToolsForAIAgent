@@ -7,10 +7,12 @@
 
 v1.1.0 では、任意機能「アクティビティ・パフォーマンス分析」
 （`activity_analysis` 節）の整合確認が加わり、検証項目は全30件となった。
+その後、アクティビティのデータ源優先順位（3段）と主データ源の
+プラットフォーム相当（iOS / Android）の宣言確認が加わり、全33件となった。
 
 ## 実行1：パッケージ原位置での検証
 
-`python3 verify/verify.py` → **30 checks, 30 passed, 0 failed**
+`python3 verify/verify.py` → **33 checks, 33 passed, 0 failed**
 
 - config.example.json parses — PASS
 - dbm_link.json vs schemas/dbm_link.schema.json (jsonschema) — PASS
@@ -36,6 +38,9 @@ v1.1.0 では、任意機能「アクティビティ・パフォーマンス分�
 - activity_analysis is an optional capability — PASS
 - activity_analysis declares non-interference with fatigue_bands — PASS
 - activity_analysis weekly goal is a config parameter — PASS
+- activity_analysis source_priority has three ordered tiers — PASS
+- activity_analysis fallback is tier-by-tier and keeps the source — PASS
+- primary source declares platform equivalents (iOS / Android) — PASS
 - variable_store.fields defines the activity block — PASS
 - fresh store activity block starts null — PASS
 - no fatigue-band criterion reads an activity field — PASS
@@ -48,7 +53,7 @@ v1.1.0 では、任意機能「アクティビティ・パフォーマンス分�
 パッケージ一式を一時ディレクトリへコピーし、展開先コピーの
 `verify/verify.py` を展開先の `dbm_link.json` に対して実行した。
 
-→ **30 checks, 30 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
+→ **33 checks, 33 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
 
 ## 結論
 
@@ -58,4 +63,7 @@ v1.1.0 の任意機能（アクティビティ・パフォーマンス分析）�
 存在と任意機能としての宣言、週間強度目標の設定パラメータ化、変数ストアの
 `activity` ブロックの初期状態（全 null）と統合時の保持、そしてアクティビティ
 値が疲労バンド導出に介入しないことが、原位置と新規展開先の双方で仕様通りに
-動作することを確認した。
+動作することを確認した。併せて、アクティビティのデータ源優先順位が3段の
+順序付きで定義され、段ごとのフォールバックが出所を保持すること、主データ源に
+プラットフォーム相当（iOS = Apple Health / Android = Health Connect）が
+宣言されていることも確認した。

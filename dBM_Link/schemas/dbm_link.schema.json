@@ -218,6 +218,9 @@
           "minItems": 1,
           "type": "array"
         },
+        "fallback_rule": {
+          "type": "string"
+        },
         "inputs": {
           "additionalProperties": false,
           "properties": {
@@ -286,6 +289,31 @@
           ],
           "type": "object"
         },
+        "source_priority": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "provides": {
+                "type": "string"
+              },
+              "rank": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "rank",
+              "source",
+              "provides"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
         "source_rule": {
           "type": "string"
         },
@@ -312,15 +340,17 @@
         }
       },
       "required": [
+        "activation",
+        "analysis",
+        "fallback_rule",
+        "inputs",
         "kind",
         "name",
-        "activation",
-        "inputs",
-        "analysis",
-        "weekly_intensity_goal",
-        "outputs",
         "non_interference",
-        "source_rule"
+        "outputs",
+        "source_priority",
+        "source_rule",
+        "weekly_intensity_goal"
       ],
       "type": "object"
     },
@@ -370,6 +400,26 @@
               },
               "minItems": 1,
               "type": "array"
+            },
+            "platform_equivalents": {
+              "additionalProperties": false,
+              "properties": {
+                "android": {
+                  "type": "string"
+                },
+                "ios": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ios",
+                "android",
+                "rule"
+              ],
+              "type": "object"
             },
             "role": {
               "type": "string"

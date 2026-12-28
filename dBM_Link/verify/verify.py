@@ -283,6 +283,18 @@ def main():
                   "").replace("config.", "")
               and config.get("activity_weekly_intensity_goal_minutes")
               == act["weekly_intensity_goal"]["default_minutes"])
+        prio = act.get("source_priority", [])
+        check("activity_analysis source_priority has three ordered tiers",
+              [t.get("rank") for t in prio] == [1, 2, 3],
+              "ranks: %r" % [t.get("rank") for t in prio])
+        check("activity_analysis fallback is tier-by-tier and keeps the source",
+              "rank order" in act.get("fallback_rule", "")
+              and "activity.source" in act.get("fallback_rule", ""))
+    prim = defn["data_sources"]["primary"]
+    check("primary source declares platform equivalents (iOS / Android)",
+          prim.get("platform_equivalents", {}).get("ios") == "Apple Health"
+          and prim.get("platform_equivalents", {}).get("android")
+          == "Health Connect")
     act_fields = defn["variable_store"]["fields"].get("activity", {})
     check("variable_store.fields defines the activity block",
           "active_minutes_today" in act_fields
