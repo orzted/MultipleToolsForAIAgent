@@ -5,9 +5,12 @@
 バンド導出の閾値はすべて `dbm_link.json` から実行時に読み込んでおり、
 ハーネス側には固定値を持たない。
 
+v1.1.0 では、任意機能「アクティビティ・パフォーマンス分析」
+（`activity_analysis` 節）の整合確認が加わり、検証項目は全30件となった。
+
 ## 実行1：パッケージ原位置での検証
 
-`python3 verify/verify.py` → **20 checks, 20 passed, 0 failed**
+`python3 verify/verify.py` → **30 checks, 30 passed, 0 failed**
 
 - config.example.json parses — PASS
 - dbm_link.json vs schemas/dbm_link.schema.json (jsonschema) — PASS
@@ -29,18 +32,30 @@
 - merged store vs schemas/dbm_link-vars.schema.json (jsonschema) — PASS
 - missing store recreated from fixed schema — PASS
 - unreadable store recreated from fixed schema — PASS
+- activity_analysis section present — PASS
+- activity_analysis is an optional capability — PASS
+- activity_analysis declares non-interference with fatigue_bands — PASS
+- activity_analysis weekly goal is a config parameter — PASS
+- variable_store.fields defines the activity block — PASS
+- fresh store activity block starts null — PASS
+- no fatigue-band criterion reads an activity field — PASS
+- merge: activity fields written — PASS
+- merge: activity update preserves vitals and leaves the band unchanged — PASS
+- store with activity block vs schemas/dbm_link-vars.schema.json (jsonschema) — PASS
 
 ## 実行2：新規デプロイの模擬
 
-パッケージ一式を一時ディレクトリへコピーし、install.md の手順を機械的に
-たどった：`config.example.json` から `config.json` を作成し、保存先パスを
-展開先に合わせて設定したうえで、展開先コピーの `verify/verify.py` を
-展開先の `dbm_link.json` に対して実行した。
+パッケージ一式を一時ディレクトリへコピーし、展開先コピーの
+`verify/verify.py` を展開先の `dbm_link.json` に対して実行した。
 
-→ **20 checks, 20 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
+→ **30 checks, 30 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
 
 ## 結論
 
 定義 JSON のスキーマ適合、変数ストアの統合規律（部分更新での他フィールド
-保持、欠落・破損時の固定スキーマ再作成）、および疲労バンド導出の全ケースが、
-原位置と新規展開先の双方で仕様通りに動作することを確認した。
+保持、欠落・破損時の固定スキーマ再作成）、疲労バンド導出の全ケースに加え、
+v1.1.0 の任意機能（アクティビティ・パフォーマンス分析）について、定義節の
+存在と任意機能としての宣言、週間強度目標の設定パラメータ化、変数ストアの
+`activity` ブロックの初期状態（全 null）と統合時の保持、そしてアクティビティ
+値が疲労バンド導出に介入しないことが、原位置と新規展開先の双方で仕様通りに
+動作することを確認した。

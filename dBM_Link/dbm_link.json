@@ -1,5 +1,52 @@
 {
+  "activity_analysis": {
+    "activation": {
+      "condition": "enabled only when activity data can be obtained from at least one configured data source, either as per-activity session records or as daily activity aggregates",
+      "when_disabled": "the activity block of the variable store keeps its null defaults, nothing is reported from it, and no other section of this definition changes behaviour; the mechanism is fully operational without this capability"
+    },
+    "analysis": [
+      "activity time breakdown for the current day (active / highly active / sedentary minutes)",
+      "intensity minutes over the last 7 days, moderate and vigorous kept separate and as a total, measured against the weekly intensity goal",
+      "7-day trend of steps, distance and active energy: the daily values and their mean",
+      "floors climbed for the current day",
+      "when session records are available, a summary of the most recent session (type, duration, distance, average pace, average heart rate, heart-rate zone distribution)"
+    ],
+    "inputs": {
+      "activity_time_breakdown": [
+        "active_minutes",
+        "highly_active_minutes",
+        "sedentary_minutes"
+      ],
+      "daily_trend_series": [
+        "steps",
+        "distance_km",
+        "active_energy_kcal",
+        "floors"
+      ],
+      "intensity_minutes": [
+        "moderate_minutes",
+        "vigorous_minutes"
+      ],
+      "session_records": "per-activity session records when the source provides them: activity type, start time, duration, distance, average pace, average heart rate and heart-rate zone distribution",
+      "window_days": 7
+    },
+    "kind": "optional_capability",
+    "name": "activity_performance_analysis",
+    "non_interference": "activity values never enter the fatigue-band derivation (fatigue_bands) and never alter hospitality behaviour; the band is derived from vitals exactly as specified in fatigue_bands, whether or not this capability is enabled",
+    "outputs": {
+      "advice": "the analysis serves reporting and advice only (for example, noting progress toward the intensity goal or a long sedentary stretch)",
+      "reporting": "state reports may include an activity section built from the activity block of the variable store; as with every figure in this mechanism, activity values are labelled with the source they came from and are never merged with another source's figures",
+      "store_block": "activity"
+    },
+    "source_rule": "every activity value comes from one identified source, recorded in activity.source; when both sources provide the same activity metric, the primary source governs, by the same device-precedence rule as data_sources.primary",
+    "weekly_intensity_goal": {
+      "config_key": "config.activity_weekly_intensity_goal_minutes",
+      "default_minutes": 150,
+      "meaning": "the weekly target for total intensity minutes (moderate + vigorous) that progress is measured against; a deployment parameter set in config, never a property of any individual"
+    }
+  },
   "config_bindings": {
+    "activity_weekly_intensity_goal_minutes": "config.activity_weekly_intensity_goal_minutes",
     "incident_flag_file": "config.incident_flag_file",
     "key_check_day_of_month": "config.key_check_day_of_month",
     "primary_device_designation": "config.primary_device_designation",
@@ -305,7 +352,7 @@
     "note": "This JSON is the single authoritative definition of the mechanism. Where any prose document in this package and this JSON differ, this JSON governs.",
     "schema_file": "schemas/dbm_link.schema.json",
     "store_schema_file": "schemas/dbm_link-vars.schema.json",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "state_reports": {
     "figures_separated_by_source": true,
@@ -401,6 +448,212 @@
   "variable_store": {
     "emotion_note": "band is derived from vitals by the dbm_link fatigue bands: critical/fatigued/good/normal",
     "fields": {
+      "activity": {
+        "active_energy_kcal_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "kcal per day, mean of the last 7 days"
+        },
+        "active_energy_kcal_daily_7d": {
+          "items": "number or null",
+          "meaning": "daily active energy for the last 7 days, oldest first; an entry is null for a day without data",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "active_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, current day"
+        },
+        "as_of": {
+          "format": "iso8601",
+          "meaning": "when the activity block was last updated from obtained activity data",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "distance_km_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "km per day, mean of the last 7 days"
+        },
+        "distance_km_daily_7d": {
+          "items": "number or null",
+          "meaning": "daily distance for the last 7 days, oldest first; an entry is null for a day without data",
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "floors_today": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "floors, current day"
+        },
+        "highly_active_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, current day"
+        },
+        "intensity_minutes_moderate_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, last 7 days"
+        },
+        "intensity_minutes_total_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, last 7 days (moderate + vigorous)"
+        },
+        "intensity_minutes_vigorous_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, last 7 days"
+        },
+        "intensity_weekly_goal_minutes": {
+          "meaning": "the configured weekly intensity goal the 7-day total is measured against",
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes per week"
+        },
+        "latest_session": {
+          "activity_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avg_heart_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "unit": "bpm"
+          },
+          "avg_pace_min_per_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "unit": "minutes per km"
+          },
+          "distance_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "unit": "km"
+          },
+          "duration_minutes": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "unit": "minutes"
+          },
+          "hr_zone_minutes": {
+            "zone_1": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "unit": "minutes"
+            },
+            "zone_2": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "unit": "minutes"
+            },
+            "zone_3": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "unit": "minutes"
+            },
+            "zone_4": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "unit": "minutes"
+            },
+            "zone_5": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "unit": "minutes"
+            }
+          },
+          "started_at": {
+            "format": "iso8601",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "sedentary_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "minutes, current day"
+        },
+        "sessions_count_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "sessions, last 7 days"
+        },
+        "source": {
+          "meaning": "which data source the activity values came from: 'primary' or 'supplementary'",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "steps per day, mean of the last 7 days"
+        },
+        "steps_daily_7d": {
+          "items": "number or null",
+          "meaning": "daily steps for the last 7 days, oldest first; an entry is null for a day without data",
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
       "emotion": {
         "band": {
           "enum": [
@@ -617,6 +870,32 @@
       "updated_at_rule": "the top-level updated_at is set to the current time on every write"
     },
     "writers": {
+      "activity_merge": {
+        "condition": "only when activity data was actually obtained in that round; when no activity data is obtained, it writes nothing",
+        "owner": "any component that obtains activity data from a data source (the fetch jobs and the state reports)",
+        "writes": [
+          "activity.as_of",
+          "activity.source",
+          "activity.active_minutes_today",
+          "activity.highly_active_minutes_today",
+          "activity.sedentary_minutes_today",
+          "activity.floors_today",
+          "activity.intensity_minutes_moderate_7d",
+          "activity.intensity_minutes_vigorous_7d",
+          "activity.intensity_minutes_total_7d",
+          "activity.intensity_weekly_goal_minutes",
+          "activity.steps_daily_7d",
+          "activity.steps_avg_7d",
+          "activity.distance_km_daily_7d",
+          "activity.distance_km_avg_7d",
+          "activity.active_energy_kcal_daily_7d",
+          "activity.active_energy_kcal_avg_7d",
+          "activity.sessions_count_7d",
+          "activity.latest_session",
+          "updated_at",
+          "emotion.band (recomputed from vitals only; activity values never enter the derivation)"
+        ]
+      },
       "primary_merge": {
         "condition": "only fields actually obtained in that round are overwritten; fields not obtained are preserved",
         "owner": "any component that obtains primary-source values (the state reports and the on-demand trigger)",

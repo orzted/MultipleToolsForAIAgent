@@ -1,8 +1,221 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The single variable store (schema id dBM_Link-vars/1) defined by dbm_link.json, section variable_store.",
+  "description": "The single variable store (schema id dBM_Link-vars/1) defined by dbm_link.json, section variable_store. The optional top-level 'activity' block is written only when the optional activity analysis capability (dbm_link.json, section activity_analysis) is enabled; stores without it remain valid.",
   "properties": {
+    "activity": {
+      "additionalProperties": false,
+      "properties": {
+        "active_energy_kcal_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "active_energy_kcal_daily_7d": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxItems": 7,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "active_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "as_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "distance_km_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "distance_km_daily_7d": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxItems": 7,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "floors_today": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "highly_active_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intensity_minutes_moderate_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intensity_minutes_total_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intensity_minutes_vigorous_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "intensity_weekly_goal_minutes": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "latest_session": {
+          "additionalProperties": false,
+          "properties": {
+            "activity_type": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "avg_heart_rate": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "avg_pace_min_per_km": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "distance_km": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "duration_minutes": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "hr_zone_minutes": {
+              "additionalProperties": false,
+              "properties": {
+                "zone_1": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "zone_2": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "zone_3": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "zone_4": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "zone_5": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "started_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "sedentary_minutes_today": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sessions_count_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps_avg_7d": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "steps_daily_7d": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "maxItems": 7,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "emotion": {
       "additionalProperties": false,
       "properties": {

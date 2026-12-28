@@ -192,6 +192,138 @@
   "additionalProperties": false,
   "description": "Schema for dbm_link.json, the merged definition of the dBM_Link mechanism (biometric data link + vitals-driven behaviour).",
   "properties": {
+    "activity_analysis": {
+      "additionalProperties": false,
+      "properties": {
+        "activation": {
+          "additionalProperties": false,
+          "properties": {
+            "condition": {
+              "type": "string"
+            },
+            "when_disabled": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "condition",
+            "when_disabled"
+          ],
+          "type": "object"
+        },
+        "analysis": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "inputs": {
+          "additionalProperties": false,
+          "properties": {
+            "activity_time_breakdown": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "daily_trend_series": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "intensity_minutes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "session_records": {
+              "type": "string"
+            },
+            "window_days": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "activity_time_breakdown",
+            "intensity_minutes",
+            "daily_trend_series",
+            "window_days"
+          ],
+          "type": "object"
+        },
+        "kind": {
+          "const": "optional_capability",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "non_interference": {
+          "type": "string"
+        },
+        "outputs": {
+          "additionalProperties": false,
+          "properties": {
+            "advice": {
+              "type": "string"
+            },
+            "reporting": {
+              "type": "string"
+            },
+            "store_block": {
+              "const": "activity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "store_block",
+            "reporting",
+            "advice"
+          ],
+          "type": "object"
+        },
+        "source_rule": {
+          "type": "string"
+        },
+        "weekly_intensity_goal": {
+          "additionalProperties": false,
+          "properties": {
+            "config_key": {
+              "type": "string"
+            },
+            "default_minutes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "meaning": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "config_key",
+            "default_minutes",
+            "meaning"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "activation",
+        "inputs",
+        "analysis",
+        "weekly_intensity_goal",
+        "outputs",
+        "non_interference",
+        "source_rule"
+      ],
+      "type": "object"
+    },
     "config_bindings": {
       "additionalProperties": {
         "type": "string"

@@ -1,4 +1,5 @@
 {
+  "activity_weekly_intensity_goal_minutes": 150,
   "incident_flag_file": "~/workspace/dbm_link/supplementary-block-notified.txt",
   "key_check_day_of_month": 21,
   "primary_device_designation": "(designation of the primary device whose health records govern, e.g. the user's main phone)",

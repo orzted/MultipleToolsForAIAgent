@@ -12,6 +12,9 @@ Checks:
   3. The store merge discipline and the fatigue-band derivation behave
      exactly as dbm_link.json specifies. All thresholds are read FROM
      dbm_link.json at runtime; nothing is hardcoded here.
+  4. The optional activity analysis capability (activity_analysis) is
+     declared consistently: its store block exists, its weekly goal is a
+     config parameter, and activity values never enter band derivation.
 
 Standard library only (jsonschema is used opportunistically, never required).
 """
@@ -264,6 +267,58 @@ def main():
         check("unreadable store recreated from fixed schema",
               recreated2["schema"] == defn["variable_store"]["schema_id"]
               and recreated2["token"]["checked_at"] is None)
+
+    # 6. Optional activity analysis capability (dbm_link.json: activity_analysis).
+    act = defn.get("activity_analysis")
+    check("activity_analysis section present", isinstance(act, dict))
+    if isinstance(act, dict):
+        check("activity_analysis is an optional capability",
+              act.get("kind") == "optional_capability")
+        check("activity_analysis declares non-interference with fatigue_bands",
+              "fatigue_bands" in act.get("non_interference", ""))
+        check("activity_analysis weekly goal is a config parameter",
+              act.get("weekly_intensity_goal", {}).get("config_key")
+              == "config." + defn["config_bindings"].get(
+                  "activity_weekly_intensity_goal_minutes",
+                  "").replace("config.", "")
+              and config.get("activity_weekly_intensity_goal_minutes")
+              == act["weekly_intensity_goal"]["default_minutes"])
+    act_fields = defn["variable_store"]["fields"].get("activity", {})
+    check("variable_store.fields defines the activity block",
+          "active_minutes_today" in act_fields
+          and "intensity_minutes_total_7d" in act_fields
+          and "latest_session" in act_fields)
+    check("fresh store activity block starts null",
+          fresh.get("activity", {}).get("active_minutes_today") is None
+          and fresh.get("activity", {}).get("latest_session", {})
+          .get("activity_type") is None)
+    crit_fields = set()
+    for band in bands["bands"].values():
+        for crit in band.get("criteria", []) + band.get("required_criteria", []) \
+                + band.get("conditional_criteria", []):
+            crit_fields.add(crit["field"])
+    check("no fatigue-band criterion reads an activity field",
+          not (crit_fields & set(act_fields)))
+    band_before = store["emotion"]["band"]
+    merge_into_store(store, {"activity": {
+        "as_of": now2, "source": "supplementary",
+        "active_minutes_today": 95, "sedentary_minutes_today": 480,
+        "intensity_minutes_total_7d": 120,
+        "intensity_weekly_goal_minutes":
+            config["activity_weekly_intensity_goal_minutes"],
+        "steps_daily_7d": [4000, 5200, 6100, None, 7000, 8300, 6600],
+        "latest_session": {"activity_type": "walking",
+                           "duration_minutes": 42}}}, now2, bands)
+    check("merge: activity fields written",
+          store["activity"]["active_minutes_today"] == 95
+          and store["activity"]["steps_daily_7d"][4] == 7000
+          and store["activity"]["latest_session"]["activity_type"] == "walking")
+    check("merge: activity update preserves vitals and leaves the band unchanged",
+          store["vitals"]["body_battery_latest"] == 85
+          and store["emotion"]["band"] == band_before,
+          "band %r before and after" % band_before)
+    validate(store, store_schema,
+             "store with activity block vs schemas/dbm_link-vars.schema.json")
 
     failed = [r for r in RESULTS if not r[1]]
     print("")
