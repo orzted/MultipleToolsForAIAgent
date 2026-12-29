@@ -231,6 +231,23 @@
             "null"
           ]
         },
+        "last_warned_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_warned_branch": {
+          "enum": [
+            "late_night",
+            "moving",
+            null
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "last_warned_date": {
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
           "type": [

@@ -679,6 +679,26 @@
         "trigger": {
           "additionalProperties": false,
           "properties": {
+            "branch_match": {
+              "const": "any",
+              "type": "string"
+            },
+            "branches": {
+              "additionalProperties": false,
+              "properties": {
+                "late_night": {
+                  "type": "string"
+                },
+                "moving": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "late_night",
+                "moving"
+              ],
+              "type": "object"
+            },
             "condition_bands": {
               "additionalProperties": false,
               "properties": {
@@ -705,6 +725,28 @@
               "required": [
                 "config_key",
                 "default",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "late_night_hour": {
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string"
+                },
+                "default_hour": {
+                  "maximum": 23,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "config_key",
+                "default_hour",
                 "meaning"
               ],
               "type": "object"
@@ -760,7 +802,10 @@
             }
           },
           "required": [
+            "branch_match",
+            "branches",
             "condition_bands",
+            "late_night_hour",
             "match",
             "semantics",
             "step_delta_min",

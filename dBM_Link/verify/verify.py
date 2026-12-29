@@ -27,6 +27,13 @@ Checks:
      first-run consultation with provisional operation, and the recorded
      provenance of the effective thresholds. All thresholds are read FROM
      dbm_link.json / config at runtime.
+  6. The v1.2.1 second trigger of the activity warning (late_night) is
+     declared consistently: the trigger is an OR of the moving and
+     late_night branches under the same band gate, the late-night hour is
+     a config parameter judged by the local time at the place where the
+     user is, the per-branch deduplication (once per night for the
+     late-night branch) is recorded in the variable store, and its firing
+     rule behaves as specified.
 
 Standard library only (jsonschema is used opportunistically, never required).
 """
@@ -438,6 +445,105 @@ def main():
               and store["emotion"]["band"] == band_before)
         validate(store, store_schema,
                  "store with activity_warning state vs schemas/dbm_link-vars.schema.json")
+
+        # Second trigger: late night (dbm_link.json: activity_warning.trigger,
+        # v1.2.1). The trigger is an OR of the moving and late_night branches
+        # under the same band gate.
+        check("activity_warning trigger is an OR of moving / late_night branches",
+              trig.get("branch_match") == "any"
+              and "moving" in trig.get("branches", {})
+              and "late_night" in trig.get("branches", {}))
+        ln = trig.get("late_night_hour", {})
+        check("activity_warning late_night_hour is a config parameter (default 23)",
+              ln.get("config_key")
+              == "config." + bindings.get(
+                  "activity_warning_late_night_hour", "").replace("config.", "")
+              and ln.get("default_hour") == 23
+              and config.get("activity_warning_late_night_hour") == 23,
+              "config_key %r, default %r, config %r"
+              % (ln.get("config_key"), ln.get("default_hour"),
+                 config.get("activity_warning_late_night_hour")))
+        check("activity_warning late_night is judged by the local time at the user's location",
+              "local time" in trig.get("branches", {}).get("late_night", "")
+              and "local" in ln.get("meaning", "")
+              and "UTC" in ln.get("meaning", ""))
+        check("variable_store.fields defines the activity_warning branch state",
+              "last_warned_branch" in warn_fields
+              and "last_warned_at" in warn_fields)
+        check("fresh store activity_warning branch state starts null",
+              fresh.get("activity_warning", {}).get("last_warned_branch") is None
+              and fresh.get("activity_warning", {}).get("last_warned_at") is None)
+        check("activity_warning writer records the branch and the time",
+              "activity_warning.last_warned_branch"
+              in defn["variable_store"]["writers"]
+              .get("activity_warning", {}).get("writes", [])
+              and "activity_warning.last_warned_at"
+              in defn["variable_store"]["writers"]
+              .get("activity_warning", {}).get("writes", []))
+
+        # Late-night firing rule, driven by the configured late-night hour.
+        late_hour = config["activity_warning_late_night_hour"]
+
+        def night_hour(local_hour):
+            # Hours after midnight are the continuation of the same night.
+            return local_hour if local_hour >= 12 else local_hour + 24
+
+        def warning_fires_v2(band, steps_total, steps_prev, last_warned_steps,
+                             local_hour=None, awake=False,
+                             last_branch=None, same_night=False):
+            if band not in bands_on:
+                return False
+            moving = steps_total >= total_min \
+                or (steps_total - steps_prev) >= delta_min
+            if moving and last_warned_steps is not None \
+                    and (steps_total - last_warned_steps) < delta_min:
+                moving = False  # step deduplication
+            late = awake and local_hour is not None \
+                and night_hour(local_hour) >= late_hour \
+                and not (last_branch == "late_night" and same_night)
+            return moving or late
+
+        late_cases = [
+            ("late: fatigued, few steps, 23:00 local and awake -> fires",
+             ("fatigued", 300, 250, None),
+             {"local_hour": 23, "awake": True}, True),
+            ("late: fatigued, few steps, 22:00 local and awake -> silent",
+             ("fatigued", 300, 250, None),
+             {"local_hour": 22, "awake": True}, False),
+            ("late: fatigued, few steps, 23:00 local but not awake -> silent",
+             ("fatigued", 300, 250, None),
+             {"local_hour": 23, "awake": False}, False),
+            ("late: normal band, 23:00 local and awake -> silent",
+             ("normal", 300, 250, None),
+             {"local_hour": 23, "awake": True}, False),
+            ("late: critical, 01:00 local (same night) and awake -> fires",
+             ("critical", 300, 250, None),
+             {"local_hour": 1, "awake": True}, True),
+            ("late: fatigued, 23:00, already warned this night -> suppressed",
+             ("fatigued", 300, 250, None),
+             {"local_hour": 23, "awake": True,
+              "last_branch": "late_night", "same_night": True}, False),
+            ("late: fatigued, 23:00, warned on a previous night -> fires",
+             ("fatigued", 300, 250, None),
+             {"local_hour": 23, "awake": True,
+              "last_branch": "late_night", "same_night": False}, True),
+            ("late: fatigued, step warning suppressed but late night -> fires",
+             ("fatigued", 3200, 3100, 3000),
+             {"local_hour": 23, "awake": True}, True),
+        ]
+        for name, args, kwargs, expected in late_cases:
+            got = warning_fires_v2(*args, **kwargs)
+            check(name, got == expected, "got %r, expected %r" % (got, expected))
+        merge_into_store(store, {"activity_warning": {
+            "last_warned_branch": "late_night",
+            "last_warned_at": "2030-01-01T23:30:00+09:00"}}, now2, bands)
+        check("merge: activity_warning branch state written, band unchanged",
+              store["activity_warning"]["last_warned_branch"] == "late_night"
+              and store["activity_warning"]["last_warned_at"]
+              == "2030-01-01T23:30:00+09:00"
+              and store["emotion"]["band"] == band_before)
+        validate(store, store_schema,
+                 "store with activity_warning branch state vs schemas/dbm_link-vars.schema.json")
 
         # Threshold policy: modes, baseline derivation, user override,
         # first-run consultation (dbm_link.json: activity_warning.threshold_policy).

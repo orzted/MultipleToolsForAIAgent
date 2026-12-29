@@ -65,20 +65,20 @@
   },
   "activity_warning": {
     "activation": {
-      "condition": "enabled when the day's step count can be obtained locally, from the phone platform's health store or its equivalent app (data_sources.primary: Apple Health on iOS, Health Connect on Android, or the platform equivalent); the step count watched is the local one, read on the phone side, never the supplementary wearable API's figure",
-      "when_disabled": "when no local step count is available, no warning is issued, and no other section of this definition changes behaviour; the mechanism is fully operational without this capability"
+      "condition": "enabled when at least one of the two trigger branches can be evaluated. The moving branch needs the day's step count, obtained locally, from the phone platform's health store or its equivalent app (data_sources.primary: Apple Health on iOS, Health Connect on Android, or the platform equivalent); the step count watched is the local one, read on the phone side, never the supplementary wearable API's figure. The late_night branch needs no step count: it needs only the current local time at the place where the user is, which is always readable",
+      "when_disabled": "when no local step count is available, the moving branch cannot fire, but the late_night branch still can; when neither branch can be evaluated, no warning is issued, and no other section of this definition changes behaviour; the mechanism is fully operational without this capability"
     },
     "deduplication": {
-      "mechanism": "when a warning is issued, the current step count and the calendar date are kept in the variable store (activity_warning.last_warned_steps and activity_warning.last_warned_date); while the date is unchanged, a further warning requires the step count to have grown by at least step_delta_min beyond the kept value, so the same accumulation is never warned about twice",
-      "reset": "the kept values are disregarded once the calendar day changes; a day on which the band is outside condition_bands carries no warning outstanding"
+      "mechanism": "when a warning is issued, the state of that warning is kept in the variable store: the current step count and the calendar date (activity_warning.last_warned_steps and activity_warning.last_warned_date), and which branch fired and when (activity_warning.last_warned_branch and activity_warning.last_warned_at). For the moving branch, while the date is unchanged, a further warning requires the step count to have grown by at least step_delta_min beyond the kept value, so the same accumulation is never warned about twice. For the late_night branch, a warning already issued for the current night — last_warned_branch 'late_night' with a last_warned_at inside the current night's window — suppresses any further late-night warning that night; the next night may warn again",
+      "reset": "the kept values are disregarded once the calendar day changes (for the late_night branch, once the night has ended and a new night begins); a day on which the band is outside condition_bands carries no warning outstanding"
     },
     "kind": "optional_capability",
     "name": "activity_warning_when_unwell",
     "non_interference": "the warning is advice only: it never blocks, delays or alters work the user asked for, never overrides an explicit instruction, and never enters the fatigue-band derivation (fatigue_bands) or any other hospitality behaviour; the band is derived from vitals exactly as specified in fatigue_bands, whether or not this capability is enabled",
-    "purpose": "while the user's condition is disturbed — the fatigue band derived from sleep, body battery and the other vitals is fatigued or critical — watch the step count obtained locally (the health store or its equivalent app), and when the user is moving around a great deal despite the poor condition, warn the user and urge rest",
+    "purpose": "while the user's condition is disturbed — the fatigue band derived from sleep, body battery and the other vitals is fatigued or critical — watch over the user on two fronts: the step count obtained locally (the health store or its equivalent app), and the local time at the place where the user is. When either the user is moving around a great deal despite the poor condition, or the user is still awake late at night (at or after late_night_hour, local time), warn the user and urge rest",
     "steps_source": "variable_store.vitals.steps_today (the primary source's local figure); when the activity analysis capability (activity_analysis) is enabled, its step figures may be used instead, always labelled with the source they came from and never merged with another source's figures",
     "threshold_policy": {
-      "applies_to": "the two step thresholds of trigger (steps_total_min and step_delta_min); condition_bands is not derived and remains a plain config parameter",
+      "applies_to": "the two step thresholds of trigger (steps_total_min and step_delta_min); condition_bands and late_night_hour are not derived and remain plain config parameters",
       "first_run_consultation": {
         "procedure": "at the first implementation of this capability, the agent asks the user one question: whether the step thresholds should be derived from the user's usual vitals averages (baseline_derived) or set as concrete fixed criteria (fixed). The agent then writes the answer to config.activity_warning_threshold_mode. The question is asked once, as part of the initial setup; it is not repeated at later evaluations",
         "provisional_operation": "until the user has been asked and has answered, the capability operates provisionally on the fixed defaults (steps_total_min 3000, step_delta_min 1500): warnings fire normally, and the thresholds in force are recorded with thresholds_source 'provisional_default'. The consultation must not block the rest of the implementation, and nothing else in this definition waits for the answer",
@@ -140,6 +140,11 @@
       "user_override": "the user may change the thresholds at any time by instruction: either threshold value (steps_total_min, step_delta_min), either factor, or the mode itself. A user-set value takes precedence over a derived or configured one, takes effect from the next evaluation, and stays in force until the user changes it or releases it back to the mode's own setting. User-set values are written to config (the values themselves when given directly; the mode or factors when the instruction concerns them) and mirrored into the variable store with thresholds_source 'user_instruction'. No baseline recompute ever overwrites a user-set value"
     },
     "trigger": {
+      "branch_match": "any",
+      "branches": {
+        "late_night": "the user is still awake late at night: the current local time at the place where the user is — the local time of the user's current location, in the deployment's reference timezone (config.timezone) — is at or after late_night_hour, and the user is awake at that time, as shown by the user interacting with the agent or by activity recorded in the primary source at or after that hour. Hours after midnight, before the night's sleep has begun, are the continuation of the same night",
+        "moving": "the user is moving around a great deal: the day's total steps have reached steps_total_min, or the increase since the previous evaluation has reached step_delta_min (the step conditions of this trigger)"
+      },
       "condition_bands": {
         "config_key": "config.activity_warning_condition_bands",
         "default": [
@@ -148,8 +153,13 @@
         ],
         "meaning": "the fatigue bands (fatigue_bands) in which the user's condition counts as disturbed and the warning can fire; a deployment parameter set in config, never a property of any individual"
       },
+      "late_night_hour": {
+        "config_key": "config.activity_warning_late_night_hour",
+        "default_hour": 23,
+        "meaning": "the hour of the local clock at the place where the user is — the local time of the user's current location, in the deployment's reference timezone (config.timezone), never UTC and never the server's own clock — at or after which a user who is still awake counts as up late at night; a deployment parameter set in config, never a property of any individual. The late-night window opens at this hour and runs until the night's sleep begins; hours after midnight within that window belong to the same night"
+      },
       "match": "all",
-      "semantics": "the warning fires when the current band is one of condition_bands AND at least one of the two step conditions holds: the day's total steps have reached steps_total_min, or the increase since the previous evaluation has reached step_delta_min; the deduplication rule then applies on top, so an already-warned accumulation does not warn again The thresholds compared here are the effective thresholds resolved by threshold_policy; the config values named in this trigger are the fixed-mode values and, before the first-run consultation, the provisional defaults in force.",
+      "semantics": "the warning fires when the current band is one of condition_bands AND at least one of the two trigger branches (branches; branch_match 'any') holds: the moving branch — the day's total steps have reached steps_total_min, or the increase since the previous evaluation has reached step_delta_min — or the late_night branch — the local time at the place where the user is is at or after late_night_hour and the user is still awake. The deduplication rule then applies on top, per branch, so an accumulation, or a night, already warned about does not warn again. The step thresholds compared here are the effective thresholds resolved by threshold_policy; the config values named in this trigger are the fixed-mode values and, before the first-run consultation, the provisional defaults in force. late_night_hour, like condition_bands, is a plain config value and is never derived",
       "step_delta_min": {
         "config_key": "config.activity_warning_step_delta_min",
         "default_steps": 1500,
@@ -162,8 +172,8 @@
       }
     },
     "warning": {
-      "action": "warn the user once, plainly, that they are moving around a great deal while their condition is poor, and urge rest; the warning accompanies the normal work, never replaces it",
-      "evaluation_points": "the trigger is evaluated wherever the local step count is refreshed: at the state reports, and at any other point where the primary source is read and merged into the variable store",
+      "action": "warn the user once, plainly — that they are moving around a great deal while their condition is poor, or that they are still up late at night while their condition is poor, as the branch that fired has it — and urge rest; the warning accompanies the normal work, never replaces it",
+      "evaluation_points": "the moving branch is evaluated wherever the local step count is refreshed: at the state reports, and at any other point where the primary source is read and merged into the variable store. The late_night branch is evaluated at those same points and, in addition, whenever the agent is in contact with the user at or after late_night_hour local time — an ongoing conversation, an on-demand vitals check — because being in contact at that hour is itself the evidence that the user is still awake",
       "wording": "this definition fixes no template text for the warning, deliberately: what is parameterised is only what can be measured (the bands, the step thresholds, the deduplication state). The wording of the warning, and the judgement of how and when to raise it in the situation at hand, are the agent's own; above all where the expressive latitude particular to a language-model agent is the point — a warning that actually lands with this user, at this moment, in this conversation — the agent composes it freely, in keeping with the hospitality rules and any tuning document. Do not reduce the warning to a fixed form and do not parameterise its phrasing: over-parameterising what should remain judgement is contrary to this specification"
     }
   },
@@ -173,6 +183,7 @@
     "activity_warning_baseline_total_factor": "config.activity_warning_baseline_total_factor",
     "activity_warning_baseline_window_days": "config.activity_warning_baseline_window_days",
     "activity_warning_condition_bands": "config.activity_warning_condition_bands",
+    "activity_warning_late_night_hour": "config.activity_warning_late_night_hour",
     "activity_warning_step_delta_min": "config.activity_warning_step_delta_min",
     "activity_warning_steps_total_min": "config.activity_warning_steps_total_min",
     "activity_warning_threshold_mode": "config.activity_warning_threshold_mode",
@@ -488,7 +499,7 @@
     "note": "This JSON is the single authoritative definition of the mechanism. Where any prose document in this package and this JSON differ, this JSON governs.",
     "schema_file": "schemas/dbm_link.schema.json",
     "store_schema_file": "schemas/dbm_link-vars.schema.json",
-    "version": "1.2.0"
+    "version": "1.2.1"
   },
   "state_reports": {
     "figures_separated_by_source": true,
@@ -807,6 +818,21 @@
           ],
           "unit": "steps, current day"
         },
+        "last_warned_at": {
+          "format": "iso8601, in the local time at the user's location",
+          "meaning": "the local date-time at which the most recent activity warning was issued; for the late_night branch it also fixes which night the warning belongs to",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_warned_branch": {
+          "meaning": "which trigger branch fired the most recent activity warning: 'moving' or 'late_night' (activity_warning.trigger.branches)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "last_warned_date": {
           "format": "YYYY-MM-DD",
           "meaning": "the calendar date of the most recent activity warning (the deduplication state of activity_warning)",
@@ -1077,8 +1103,10 @@
         "condition": "only when an activity warning is actually issued; an evaluation that does not warn writes nothing",
         "owner": "any component that evaluates the activity warning trigger (the state reports, and any other point where the primary source is read and merged into the variable store)",
         "writes": [
-          "activity_warning.last_warned_steps",
+          "activity_warning.last_warned_at",
+          "activity_warning.last_warned_branch",
           "activity_warning.last_warned_date",
+          "activity_warning.last_warned_steps",
           "updated_at"
         ]
       },

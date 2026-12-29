@@ -34,9 +34,24 @@ user_instruction）が変数ストアに定義され初期状態が null であ�
 4000／2000、低平均では下限の適用、データ不足と fixed モードでは
 固定値、利用者指示が導出に優先）である。
 
+v1.2.1 では、活動警告に第2のトリガー（深夜まで起きている場合）を
+追加し、発動条件を OR 構造に拡張した整合確認が加わり、検証項目は
+全94件となった。追加された確認は、トリガーが帯域条件のもとで
+moving / late_night の2分岐の OR（branch_match = any）として宣言
+されていること、深夜の時刻 `activity_warning_late_night_hour`
+（既定23）が config パラメータであり、利用者の現在地のローカル
+時刻（基準時）で判定する旨が明記されていること、発動した分岐と
+発動時刻（last_warned_branch / last_warned_at）が変数ストアに
+定義され初期状態が null であり writer が記録すること、そして
+深夜トリガーの発動規則そのものの挙動（23時以降で起きていれば
+歩数が少なくても発動する、22時では発動しない、起きていなければ
+発動しない、帯域外では発動しない、日付を跨いだ深夜も同じ夜として
+発動する、同じ夜には再警告しない、歩数側の重複抑制が効いていても
+深夜側で発動する）である。
+
 ## 実行1：パッケージ原位置での検証
 
-`python3 verify/verify.py` → **78 checks, 78 passed, 0 failed**
+`python3 verify/verify.py` → **94 checks, 94 passed, 0 failed**
 
 - config.example.json parses — PASS
 - dbm_link.json vs schemas/dbm_link.schema.json (jsonschema) — PASS
@@ -92,6 +107,22 @@ user_instruction）が変数ストアに定義され初期状態が null であ�
 - warn: fatigued, total 4600, delta 1600 and +1600 since last warning -> fires — PASS
 - merge: activity_warning dedup state written, band unchanged — PASS
 - store with activity_warning state vs schemas/dbm_link-vars.schema.json (jsonschema) — PASS
+- activity_warning trigger is an OR of moving / late_night branches — PASS
+- activity_warning late_night_hour is a config parameter (default 23) — PASS
+- activity_warning late_night is judged by the local time at the user's location — PASS
+- variable_store.fields defines the activity_warning branch state — PASS
+- fresh store activity_warning branch state starts null — PASS
+- activity_warning writer records the branch and the time — PASS
+- late: fatigued, few steps, 23:00 local and awake -> fires — PASS
+- late: fatigued, few steps, 22:00 local and awake -> silent — PASS
+- late: fatigued, few steps, 23:00 local but not awake -> silent — PASS
+- late: normal band, 23:00 local and awake -> silent — PASS
+- late: critical, 01:00 local (same night) and awake -> fires — PASS
+- late: fatigued, 23:00, already warned this night -> suppressed — PASS
+- late: fatigued, 23:00, warned on a previous night -> fires — PASS
+- late: fatigued, step warning suppressed but late night -> fires — PASS
+- merge: activity_warning branch state written, band unchanged — PASS
+- store with activity_warning branch state vs schemas/dbm_link-vars.schema.json (jsonschema) — PASS
 - activity_warning threshold_policy present — PASS
 - activity_warning threshold mode is a config parameter (default fixed) — PASS
 - activity_warning baseline window_days is a config parameter (default 28) — PASS
@@ -122,7 +153,7 @@ user_instruction）が変数ストアに定義され初期状態が null であ�
 パッケージ一式を一時ディレクトリへコピーし、展開先コピーの
 `verify/verify.py` を展開先の `dbm_link.json` に対して実行した。
 
-→ **78 checks, 78 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
+→ **94 checks, 94 passed, 0 failed（RESULT: ALL CHECKS PASSED）**
 
 ## 結論
 
@@ -151,3 +182,9 @@ v1.1.0 の任意機能（アクティビティ・パフォーマンス分析）�
 フォールバック、利用者指示の優先、初回ヒアリングと暫定運用の
 宣言、実効閾値と出所の変数ストアへの記録が、原位置と新規展開先の
 双方で仕様通りに動作することを確認した。
+
+さらに v1.2.1 の第2トリガー（深夜）について、トリガーの OR 構造の
+宣言、深夜の時刻の config パラメータ化（既定23）と現在地の
+ローカル時刻による判定の明記、分岐ごとの重複抑制（深夜は一夜に
+一度まで）の状態記録、深夜トリガーの発動規則の挙動が、原位置と
+新規展開先の双方で仕様通りに動作することを確認した。

@@ -7,6 +7,7 @@
     "fatigued",
     "critical"
   ],
+  "activity_warning_late_night_hour": 23,
   "activity_warning_step_delta_min": 1500,
   "activity_warning_steps_total_min": 3000,
   "activity_warning_threshold_mode": "fixed",
