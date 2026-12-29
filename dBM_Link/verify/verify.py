@@ -15,6 +15,18 @@ Checks:
   4. The optional activity analysis capability (activity_analysis) is
      declared consistently: its store block exists, its weekly goal is a
      config parameter, and activity values never enter band derivation.
+  5. The optional activity warning capability (activity_warning) is
+     declared consistently: its trigger thresholds are config parameters
+     with the specified defaults, its deduplication state lives in the
+     variable store, its warning wording is deliberately not a fixed
+     template, and its firing rule (band gate, total/delta thresholds,
+     deduplication) behaves as specified. Its threshold policy
+     (threshold_policy) is likewise declared: the fixed / baseline-derived
+     modes with their config parameters, the baseline derivation and its
+     floors, the insufficient-data fallback, the user override, the
+     first-run consultation with provisional operation, and the recorded
+     provenance of the effective thresholds. All thresholds are read FROM
+     dbm_link.json / config at runtime.
 
 Standard library only (jsonschema is used opportunistically, never required).
 """
@@ -331,6 +343,238 @@ def main():
           "band %r before and after" % band_before)
     validate(store, store_schema,
              "store with activity block vs schemas/dbm_link-vars.schema.json")
+
+    # 7. Optional activity warning capability (dbm_link.json: activity_warning).
+    warn = defn.get("activity_warning")
+    check("activity_warning section present", isinstance(warn, dict))
+    if isinstance(warn, dict):
+        check("activity_warning is an optional capability",
+              warn.get("kind") == "optional_capability")
+        trig = warn.get("trigger", {})
+        cb = trig.get("condition_bands", {})
+        check("activity_warning condition_bands default to fatigued and critical",
+              sorted(cb.get("default", [])) == ["critical", "fatigued"],
+              "default: %r" % cb.get("default"))
+        bindings = defn["config_bindings"]
+        check("activity_warning condition_bands is a config parameter",
+              cb.get("config_key")
+              == "config." + bindings.get(
+                  "activity_warning_condition_bands", "").replace("config.", "")
+              and sorted(config.get("activity_warning_condition_bands", []))
+              == sorted(cb.get("default", [])))
+        for key, spec_key, spec_default in (
+                ("activity_warning_steps_total_min", "steps_total_min", 3000),
+                ("activity_warning_step_delta_min", "step_delta_min", 1500)):
+            spec = trig.get(spec_key, {})
+            check("activity_warning %s is a config parameter (default %d)"
+                  % (spec_key, spec_default),
+                  spec.get("config_key")
+                  == "config." + bindings.get(key, "").replace("config.", "")
+                  and spec.get("default_steps") == spec_default
+                  and config.get(key) == spec_default,
+                  "config_key %r, default %r, config %r"
+                  % (spec.get("config_key"), spec.get("default_steps"),
+                     config.get(key)))
+        check("activity_warning wording is deliberately not a fixed template",
+              "no template" in warn.get("warning", {}).get("wording", ""))
+        check("activity_warning declares non-interference with fatigue_bands",
+              "fatigue_bands" in warn.get("non_interference", ""))
+        warn_fields = defn["variable_store"]["fields"].get("activity_warning", {})
+        check("variable_store.fields defines the activity_warning dedup state",
+              "last_warned_steps" in warn_fields
+              and "last_warned_date" in warn_fields)
+        check("fresh store activity_warning state starts null",
+              fresh.get("activity_warning", {}).get("last_warned_steps") is None
+              and fresh.get("activity_warning", {}).get("last_warned_date") is None)
+        check("activity_warning has a store writer for its dedup state",
+              "activity_warning.last_warned_steps"
+              in defn["variable_store"]["writers"]
+              .get("activity_warning", {}).get("writes", []))
+
+        # Firing rule, driven by the configured thresholds.
+        bands_on = set(config["activity_warning_condition_bands"])
+        total_min = config["activity_warning_steps_total_min"]
+        delta_min = config["activity_warning_step_delta_min"]
+
+        def warning_fires(band, steps_total, steps_prev, last_warned_steps):
+            if band not in bands_on:
+                return False
+            base = steps_total >= total_min \
+                or (steps_total - steps_prev) >= delta_min
+            if not base:
+                return False
+            if last_warned_steps is not None \
+                    and (steps_total - last_warned_steps) < delta_min:
+                return False  # deduplication: same accumulation, already warned
+            return True
+
+        warn_cases = [
+            ("warn: fatigued, total 3500 >= 3000 -> fires",
+             ("fatigued", 3500, 3400, None), True),
+            ("warn: fatigued, total 2000, delta 1600 >= 1500 -> fires",
+             ("fatigued", 2000, 400, None), True),
+            ("warn: fatigued, total 2000, delta 500 -> silent",
+             ("fatigued", 2000, 1500, None), False),
+            ("warn: normal band, total 9000 -> silent",
+             ("normal", 9000, 0, None), False),
+            ("warn: good band, total 9000 -> silent",
+             ("good", 9000, 0, None), False),
+            ("warn: critical, total 3200 but only +200 since last warning -> suppressed",
+             ("critical", 3200, 3100, 3000), False),
+            ("warn: fatigued, total 5000, +2000 since last warning -> fires again",
+             ("fatigued", 5000, 4900, 3000), True),
+            ("warn: fatigued, total 4600, delta 1600 and +1600 since last warning -> fires",
+             ("fatigued", 4600, 3000, 3000), True),
+        ]
+        for name, args, expected in warn_cases:
+            got = warning_fires(*args)
+            check(name, got == expected, "got %r, expected %r" % (got, expected))
+        merge_into_store(store, {"activity_warning": {
+            "last_warned_steps": 3000,
+            "last_warned_date": "2030-01-01"}}, now2, bands)
+        check("merge: activity_warning dedup state written, band unchanged",
+              store["activity_warning"]["last_warned_steps"] == 3000
+              and store["activity_warning"]["last_warned_date"] == "2030-01-01"
+              and store["emotion"]["band"] == band_before)
+        validate(store, store_schema,
+                 "store with activity_warning state vs schemas/dbm_link-vars.schema.json")
+
+        # Threshold policy: modes, baseline derivation, user override,
+        # first-run consultation (dbm_link.json: activity_warning.threshold_policy).
+        tp = warn.get("threshold_policy", {})
+        check("activity_warning threshold_policy present", isinstance(tp, dict) and bool(tp))
+        mode_spec = tp.get("mode", {})
+        check("activity_warning threshold mode is a config parameter (default fixed)",
+              mode_spec.get("config_key")
+              == "config." + bindings.get(
+                  "activity_warning_threshold_mode", "").replace("config.", "")
+              and mode_spec.get("default") == "fixed"
+              and config.get("activity_warning_threshold_mode") == "fixed",
+              "config_key %r, default %r, config %r"
+              % (mode_spec.get("config_key"), mode_spec.get("default"),
+                 config.get("activity_warning_threshold_mode")))
+        base = tp.get("modes", {}).get("baseline_derived", {})
+        for key, spec_key, spec_default in (
+                ("activity_warning_baseline_window_days", "window_days", 28),
+                ("activity_warning_baseline_min_days", "min_days", 7)):
+            spec = base.get(spec_key, {})
+            check("activity_warning baseline %s is a config parameter (default %d)"
+                  % (spec_key, spec_default),
+                  spec.get("config_key")
+                  == "config." + bindings.get(key, "").replace("config.", "")
+                  and spec.get("default_days") == spec_default
+                  and config.get(key) == spec_default,
+                  "config_key %r, default %r, config %r"
+                  % (spec.get("config_key"), spec.get("default_days"),
+                     config.get(key)))
+        factors = base.get("factors", {})
+        for key, spec_key, spec_default in (
+                ("activity_warning_baseline_total_factor", "total_factor", 0.5),
+                ("activity_warning_baseline_delta_factor", "delta_factor", 0.25)):
+            spec = factors.get(spec_key, {})
+            check("activity_warning baseline %s is a config parameter (default %s)"
+                  % (spec_key, spec_default),
+                  spec.get("config_key")
+                  == "config." + bindings.get(key, "").replace("config.", "")
+                  and spec.get("default") == spec_default
+                  and config.get(key) == spec_default,
+                  "config_key %r, default %r, config %r"
+                  % (spec.get("config_key"), spec.get("default"),
+                     config.get(key)))
+        check("activity_warning baseline derivation consumes the mean of daily steps",
+              "mean" in base.get("statistic", "")
+              and "total_factor" in base.get("derivation", "")
+              and "primary" in base.get("inputs", ""))
+        floors = base.get("floors", {})
+        check("activity_warning baseline derivation has floors (1000 / 500)",
+              floors.get("steps_total_min") == 1000
+              and floors.get("step_delta_min") == 500,
+              "floors: %r" % floors)
+        check("activity_warning baseline falls back to fixed values on insufficient data",
+              "fewer than min_days" in base.get("insufficient_data", "")
+              and "fixed" in base.get("insufficient_data", ""))
+        check("activity_warning user override takes precedence at any time",
+              "at any time" in tp.get("user_override", "")
+              and "takes precedence" in tp.get("user_override", ""))
+        consult = tp.get("first_run_consultation", {})
+        check("activity_warning first-run consultation asks the user once",
+              "asks the user" in consult.get("procedure", "")
+              and "once" in consult.get("procedure", ""))
+        check("activity_warning provisional operation uses the fixed defaults until consulted",
+              "3000" in consult.get("provisional_operation", "")
+              and "1500" in consult.get("provisional_operation", "")
+              and "provisional" in consult.get("provisional_operation", ""))
+        check("activity_warning provenance names the four threshold sources",
+              sorted(tp.get("provenance", {}).get("source_values", {}).keys())
+              == ["baseline_derived", "fixed_config",
+                  "provisional_default", "user_instruction"],
+              "sources: %r" % sorted(
+                  tp.get("provenance", {}).get("source_values", {}).keys()))
+        check("variable_store.fields defines the effective thresholds and their source",
+              "effective_steps_total_min" in warn_fields
+              and "effective_step_delta_min" in warn_fields
+              and "thresholds_source" in warn_fields)
+        check("fresh store activity_warning thresholds start null",
+              fresh.get("activity_warning", {}).get("effective_steps_total_min") is None
+              and fresh.get("activity_warning", {}).get("effective_step_delta_min") is None
+              and fresh.get("activity_warning", {}).get("thresholds_source") is None)
+        check("activity_warning has a store writer for its threshold state",
+              "activity_warning.effective_steps_total_min"
+              in defn["variable_store"]["writers"]
+              .get("activity_warning_thresholds", {}).get("writes", []))
+
+        # Threshold resolution, driven by the configured policy values.
+        win_min_days = config["activity_warning_baseline_min_days"]
+        tot_factor = config["activity_warning_baseline_total_factor"]
+        dlt_factor = config["activity_warning_baseline_delta_factor"]
+        floor_total = floors.get("steps_total_min", 1000)
+        floor_delta = floors.get("step_delta_min", 500)
+
+        def round100(x):
+            return int(x / 100 + 0.5) * 100
+
+        def resolve_thresholds(mode, daily_steps, user_total=None,
+                               user_delta=None):
+            if user_total is not None or user_delta is not None:
+                return (user_total if user_total is not None else total_min,
+                        user_delta if user_delta is not None else delta_min,
+                        "user_instruction")
+            if mode == "baseline_derived" and len(daily_steps) >= win_min_days:
+                mean = sum(daily_steps) / len(daily_steps)
+                return (max(floor_total, round100(mean * tot_factor)),
+                        max(floor_delta, round100(mean * dlt_factor)),
+                        "baseline_derived")
+            return (total_min, delta_min, "fixed_config")
+
+        threshold_cases = [
+            ("thresholds: baseline mean 6000 -> derived 3000 / 1500",
+             ("baseline_derived", [6000] * 28), {}, (3000, 1500, "baseline_derived")),
+            ("thresholds: baseline mean 8000 -> derived 4000 / 2000",
+             ("baseline_derived", [8000] * 28), {}, (4000, 2000, "baseline_derived")),
+            ("thresholds: baseline mean 1200 -> floors 1000 / 500",
+             ("baseline_derived", [1200] * 28), {}, (1000, 500, "baseline_derived")),
+            ("thresholds: baseline with too few days -> fixed values",
+             ("baseline_derived", [6000] * 3), {}, (3000, 1500, "fixed_config")),
+            ("thresholds: fixed mode ignores the baseline",
+             ("fixed", [8000] * 28), {}, (3000, 1500, "fixed_config")),
+            ("thresholds: user instruction overrides the derivation",
+             ("baseline_derived", [8000] * 28), {"user_total": 5000},
+             (5000, 1500, "user_instruction")),
+        ]
+        for name, args, kwargs, expected in threshold_cases:
+            got = resolve_thresholds(*args, **kwargs)
+            check(name, got == expected, "got %r, expected %r" % (got, expected))
+        merge_into_store(store, {"activity_warning": {
+            "effective_steps_total_min": 3000,
+            "effective_step_delta_min": 1500,
+            "thresholds_source": "baseline_derived"}}, now2, bands)
+        check("merge: activity_warning effective thresholds written, band unchanged",
+              store["activity_warning"]["effective_steps_total_min"] == 3000
+              and store["activity_warning"]["effective_step_delta_min"] == 1500
+              and store["activity_warning"]["thresholds_source"] == "baseline_derived"
+              and store["emotion"]["band"] == band_before)
+        validate(store, store_schema,
+                 "store with activity_warning thresholds vs schemas/dbm_link-vars.schema.json")
 
     failed = [r for r in RESULTS if not r[1]]
     print("")

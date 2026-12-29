@@ -63,7 +63,119 @@
       "meaning": "the weekly target for total intensity minutes (moderate + vigorous) that progress is measured against; a deployment parameter set in config, never a property of any individual"
     }
   },
+  "activity_warning": {
+    "activation": {
+      "condition": "enabled when the day's step count can be obtained locally, from the phone platform's health store or its equivalent app (data_sources.primary: Apple Health on iOS, Health Connect on Android, or the platform equivalent); the step count watched is the local one, read on the phone side, never the supplementary wearable API's figure",
+      "when_disabled": "when no local step count is available, no warning is issued, and no other section of this definition changes behaviour; the mechanism is fully operational without this capability"
+    },
+    "deduplication": {
+      "mechanism": "when a warning is issued, the current step count and the calendar date are kept in the variable store (activity_warning.last_warned_steps and activity_warning.last_warned_date); while the date is unchanged, a further warning requires the step count to have grown by at least step_delta_min beyond the kept value, so the same accumulation is never warned about twice",
+      "reset": "the kept values are disregarded once the calendar day changes; a day on which the band is outside condition_bands carries no warning outstanding"
+    },
+    "kind": "optional_capability",
+    "name": "activity_warning_when_unwell",
+    "non_interference": "the warning is advice only: it never blocks, delays or alters work the user asked for, never overrides an explicit instruction, and never enters the fatigue-band derivation (fatigue_bands) or any other hospitality behaviour; the band is derived from vitals exactly as specified in fatigue_bands, whether or not this capability is enabled",
+    "purpose": "while the user's condition is disturbed — the fatigue band derived from sleep, body battery and the other vitals is fatigued or critical — watch the step count obtained locally (the health store or its equivalent app), and when the user is moving around a great deal despite the poor condition, warn the user and urge rest",
+    "steps_source": "variable_store.vitals.steps_today (the primary source's local figure); when the activity analysis capability (activity_analysis) is enabled, its step figures may be used instead, always labelled with the source they came from and never merged with another source's figures",
+    "threshold_policy": {
+      "applies_to": "the two step thresholds of trigger (steps_total_min and step_delta_min); condition_bands is not derived and remains a plain config parameter",
+      "first_run_consultation": {
+        "procedure": "at the first implementation of this capability, the agent asks the user one question: whether the step thresholds should be derived from the user's usual vitals averages (baseline_derived) or set as concrete fixed criteria (fixed). The agent then writes the answer to config.activity_warning_threshold_mode. The question is asked once, as part of the initial setup; it is not repeated at later evaluations",
+        "provisional_operation": "until the user has been asked and has answered, the capability operates provisionally on the fixed defaults (steps_total_min 3000, step_delta_min 1500): warnings fire normally, and the thresholds in force are recorded with thresholds_source 'provisional_default'. The consultation must not block the rest of the implementation, and nothing else in this definition waits for the answer",
+        "record": "the answer, and any later change of mind, is recorded by writing the mode into config; the thresholds actually in force and their provenance are mirrored into the variable store (provenance)"
+      },
+      "mode": {
+        "config_key": "config.activity_warning_threshold_mode",
+        "default": "fixed",
+        "meaning": "how the two step thresholds are set: 'baseline_derived' derives them from the user's own usual vitals averages (modes.baseline_derived); 'fixed' takes the config values as they stand (modes.fixed). The value in config is written only by the first-run consultation or by the user's own instruction; until one of those has happened it reads 'fixed' and the thresholds in force are the provisional defaults"
+      },
+      "modes": {
+        "baseline_derived": {
+          "derivation": "steps_total_min = round100(mean_daily_steps * total_factor) and step_delta_min = round100(mean_daily_steps * delta_factor), where round100 rounds to the nearest 100 steps; each derived value is then raised to at least its floor (floors) when the formula gives less. With the default factors, a baseline mean of 6000 steps yields exactly the fixed defaults (3000 and 1500)",
+          "factors": {
+            "delta_factor": {
+              "config_key": "config.activity_warning_baseline_delta_factor",
+              "default": 0.25,
+              "meaning": "the fraction of mean_daily_steps whose increase since the previous evaluation counts as moving around, even when the day's total has not reached steps_total_min; a deployment parameter set in config"
+            },
+            "total_factor": {
+              "config_key": "config.activity_warning_baseline_total_factor",
+              "default": 0.5,
+              "meaning": "the fraction of mean_daily_steps at or above which the user counts as moving around a great deal on a disturbed day; a deployment parameter set in config"
+            }
+          },
+          "floors": {
+            "meaning": "a derived threshold never falls below its floor, so a very sedentary baseline cannot make the warning fire on trivial movement",
+            "step_delta_min": 500,
+            "steps_total_min": 1000
+          },
+          "inputs": "the required input data are the daily total step counts of the primary (local) source over the baseline window, together with each day's fatigue band. Days whose band was normal or good (usual-condition days) are preferred, because the baseline must describe the user's ordinary days, not the disturbed ones; if fewer than min_days usual-condition days are available, all days with step data in the window are used instead. No other source's step figures enter the baseline, and no figure is substituted for a missing day: a day without data is simply absent from the mean",
+          "insufficient_data": "if the window yields fewer than min_days days with step data in total, no derivation is performed: the fixed config values apply instead, and the thresholds in force are recorded as 'provisional_default' while the first-run consultation is also outstanding, otherwise as 'fixed_config'",
+          "min_days": {
+            "config_key": "config.activity_warning_baseline_min_days",
+            "default_days": 7,
+            "meaning": "the minimum number of days with step data the window must yield before any derivation is performed; a deployment parameter set in config"
+          },
+          "recompute": "the baseline is recomputed whenever the baseline window is refreshed (in practice alongside the daily fetch cycle), and newly derived thresholds take effect from the next evaluation. A recompute never displaces thresholds the user has set (user_override)",
+          "statistic": "the arithmetic mean of the daily total step counts over the baseline window (mean_daily_steps). A deployment may additionally consult the spread (for example the standard deviation) of the same series when choosing the factors, but the statistic the derivation itself consumes is the mean",
+          "window_days": {
+            "config_key": "config.activity_warning_baseline_window_days",
+            "default_days": 28,
+            "meaning": "the length of the baseline window, in days, over which the daily step counts are averaged; a deployment parameter set in config"
+          }
+        },
+        "fixed": {
+          "meaning": "the thresholds are the config values activity_warning_steps_total_min and activity_warning_step_delta_min exactly as they stand. This is also the mode in force provisionally before the first-run consultation has been answered"
+        }
+      },
+      "provenance": {
+        "meaning": "the thresholds actually in force, and where they came from, are kept in the variable store block activity_warning (effective_steps_total_min, effective_step_delta_min, thresholds_source), so that any reader of the store can see which values the trigger is using and why",
+        "source_values": {
+          "baseline_derived": "computed from the user's baseline under modes.baseline_derived",
+          "fixed_config": "the config values, in fixed mode",
+          "provisional_default": "the fixed defaults, in force only until the first-run consultation is answered",
+          "user_instruction": "a value, factor or mode set by the user's own instruction; takes precedence over every other source"
+        }
+      },
+      "user_override": "the user may change the thresholds at any time by instruction: either threshold value (steps_total_min, step_delta_min), either factor, or the mode itself. A user-set value takes precedence over a derived or configured one, takes effect from the next evaluation, and stays in force until the user changes it or releases it back to the mode's own setting. User-set values are written to config (the values themselves when given directly; the mode or factors when the instruction concerns them) and mirrored into the variable store with thresholds_source 'user_instruction'. No baseline recompute ever overwrites a user-set value"
+    },
+    "trigger": {
+      "condition_bands": {
+        "config_key": "config.activity_warning_condition_bands",
+        "default": [
+          "fatigued",
+          "critical"
+        ],
+        "meaning": "the fatigue bands (fatigue_bands) in which the user's condition counts as disturbed and the warning can fire; a deployment parameter set in config, never a property of any individual"
+      },
+      "match": "all",
+      "semantics": "the warning fires when the current band is one of condition_bands AND at least one of the two step conditions holds: the day's total steps have reached steps_total_min, or the increase since the previous evaluation has reached step_delta_min; the deduplication rule then applies on top, so an already-warned accumulation does not warn again The thresholds compared here are the effective thresholds resolved by threshold_policy; the config values named in this trigger are the fixed-mode values and, before the first-run consultation, the provisional defaults in force.",
+      "step_delta_min": {
+        "config_key": "config.activity_warning_step_delta_min",
+        "default_steps": 1500,
+        "meaning": "the increase in the day's step count since the previous evaluation at or above which the user counts as moving around, even when the day's total has not reached steps_total_min; a deployment parameter set in config The value actually in force is resolved by threshold_policy (this config value, a baseline-derived value, or a value set by the user's instruction); this config value is the fixed-mode value and the provisional default."
+      },
+      "steps_total_min": {
+        "config_key": "config.activity_warning_steps_total_min",
+        "default_steps": 3000,
+        "meaning": "the day's total step count at or above which the user counts as moving around a great deal; a deployment parameter set in config The value actually in force is resolved by threshold_policy (this config value, a baseline-derived value, or a value set by the user's instruction); this config value is the fixed-mode value and the provisional default."
+      }
+    },
+    "warning": {
+      "action": "warn the user once, plainly, that they are moving around a great deal while their condition is poor, and urge rest; the warning accompanies the normal work, never replaces it",
+      "evaluation_points": "the trigger is evaluated wherever the local step count is refreshed: at the state reports, and at any other point where the primary source is read and merged into the variable store",
+      "wording": "this definition fixes no template text for the warning, deliberately: what is parameterised is only what can be measured (the bands, the step thresholds, the deduplication state). The wording of the warning, and the judgement of how and when to raise it in the situation at hand, are the agent's own; above all where the expressive latitude particular to a language-model agent is the point — a warning that actually lands with this user, at this moment, in this conversation — the agent composes it freely, in keeping with the hospitality rules and any tuning document. Do not reduce the warning to a fixed form and do not parameterise its phrasing: over-parameterising what should remain judgement is contrary to this specification"
+    }
+  },
   "config_bindings": {
+    "activity_warning_baseline_delta_factor": "config.activity_warning_baseline_delta_factor",
+    "activity_warning_baseline_min_days": "config.activity_warning_baseline_min_days",
+    "activity_warning_baseline_total_factor": "config.activity_warning_baseline_total_factor",
+    "activity_warning_baseline_window_days": "config.activity_warning_baseline_window_days",
+    "activity_warning_condition_bands": "config.activity_warning_condition_bands",
+    "activity_warning_step_delta_min": "config.activity_warning_step_delta_min",
+    "activity_warning_steps_total_min": "config.activity_warning_steps_total_min",
+    "activity_warning_threshold_mode": "config.activity_warning_threshold_mode",
     "activity_weekly_intensity_goal_minutes": "config.activity_weekly_intensity_goal_minutes",
     "incident_flag_file": "config.incident_flag_file",
     "key_check_day_of_month": "config.key_check_day_of_month",
@@ -376,7 +488,7 @@
     "note": "This JSON is the single authoritative definition of the mechanism. Where any prose document in this package and this JSON differ, this JSON governs.",
     "schema_file": "schemas/dbm_link.schema.json",
     "store_schema_file": "schemas/dbm_link-vars.schema.json",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "state_reports": {
     "figures_separated_by_source": true,
@@ -678,6 +790,47 @@
           ]
         }
       },
+      "activity_warning": {
+        "effective_step_delta_min": {
+          "meaning": "the step_delta_min threshold actually in force, resolved by activity_warning.threshold_policy (the fixed config value, a baseline-derived value, or a value set by the user's instruction)",
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "steps, current day"
+        },
+        "effective_steps_total_min": {
+          "meaning": "the steps_total_min threshold actually in force, resolved by activity_warning.threshold_policy (the fixed config value, a baseline-derived value, or a value set by the user's instruction)",
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "steps, current day"
+        },
+        "last_warned_date": {
+          "format": "YYYY-MM-DD",
+          "meaning": "the calendar date of the most recent activity warning (the deduplication state of activity_warning)",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_warned_steps": {
+          "meaning": "the day's step count at the moment the most recent activity warning was issued; a further warning on the same day requires the step count to have grown by at least step_delta_min beyond this value",
+          "type": [
+            "number",
+            "null"
+          ],
+          "unit": "steps, current day"
+        },
+        "thresholds_source": {
+          "meaning": "where the effective thresholds came from: 'provisional_default', 'fixed_config', 'baseline_derived' or 'user_instruction' (activity_warning.threshold_policy.provenance)",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
       "emotion": {
         "band": {
           "enum": [
@@ -918,6 +1071,25 @@
           "activity.latest_session",
           "updated_at",
           "emotion.band (recomputed from vitals only; activity values never enter the derivation)"
+        ]
+      },
+      "activity_warning": {
+        "condition": "only when an activity warning is actually issued; an evaluation that does not warn writes nothing",
+        "owner": "any component that evaluates the activity warning trigger (the state reports, and any other point where the primary source is read and merged into the variable store)",
+        "writes": [
+          "activity_warning.last_warned_steps",
+          "activity_warning.last_warned_date",
+          "updated_at"
+        ]
+      },
+      "activity_warning_thresholds": {
+        "condition": "whenever the effective thresholds are resolved or change: at the first-run consultation, at a baseline recompute, and on a user instruction; an evaluation that changes nothing writes nothing",
+        "owner": "the component that resolves the activity warning thresholds (activity_warning.threshold_policy)",
+        "writes": [
+          "activity_warning.effective_steps_total_min",
+          "activity_warning.effective_step_delta_min",
+          "activity_warning.thresholds_source",
+          "updated_at"
         ]
       },
       "primary_merge": {

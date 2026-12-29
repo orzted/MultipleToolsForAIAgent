@@ -111,6 +111,59 @@ null としたか）」として必ず明記する。
 - アクティビティの値は疲労バンドの判定に一切使わない。バンドは
   `fatigue_bands` の通りバイタルからのみ導出する。
 
+## 手順 7：任意機能（体調不良時の活動警告）
+
+`dbm_link.json` の `activity_warning` 節は任意機能である。疲労バンドが
+乱れているときに、ローカル側の歩数を見て、動き回っている利用者へ
+休養を促す警告を出す。
+
+- 有効化の条件は、主データ源（スマートフォンのヘルスケアアプリまたは
+  相当アプリ）から当日の歩数が取得できること。歩数は主データ源の
+  ローカルの値を使い、補完データ源（Garmin 等）の歩数で代用しない。
+- 発動条件はすべて config のパラメータである。対象バンドは
+  `config.activity_warning_condition_bands`（既定は fatigued / critical）、
+  歩数合計の閾値は `config.activity_warning_steps_total_min`（既定3000）、
+  増加の閾値は `config.activity_warning_step_delta_min`（既定1500）。
+  導入先の事情で値を変える場合も、必ずパラメータとして config に置く。
+- 重複抑制：警告を出したら、その時点の歩数と日付を変数ストアの
+  `activity_warning.last_warned_steps` / `last_warned_date` に保持する。
+  同日内は、保持値から `step_delta_min` 以上増えるまで再警告しない。
+  日付が変われば保持値は無効になる。
+- 閾値の決め方（`activity_warning.threshold_policy`）：モードは
+  `config.activity_warning_threshold_mode` の2つである。
+  - `fixed`：config の閾値をそのまま使う。
+  - `baseline_derived`：利用者本人の日頃の平均から割り出す。入力は
+    主データ源の直近 `activity_warning_baseline_window_days`（既定28日）
+    の1日歩数合計と各日の疲労バンドで、平常・好調の日（通常時の日）を
+    優先する。平均（mean_daily_steps）に対し、合計閾値＝平均×
+    `activity_warning_baseline_total_factor`（既定0.5）、増加閾値＝平均×
+    `activity_warning_baseline_delta_factor`（既定0.25）とし、100歩単位に
+    丸め、下限（合計1000歩・増加500歩）を下回らない。データが
+    `activity_warning_baseline_min_days`（既定7日）分に足りなければ
+    導出せず、固定値にフォールバックする。欠けた日を他源の数値や
+    推測で埋めてはならない。
+  - 実際に効いている閾値と出所は、変数ストアの
+    `activity_warning.effective_steps_total_min` /
+    `effective_step_delta_min` / `thresholds_source`
+    （provisional_default / fixed_config / baseline_derived /
+    user_instruction）に記録する。
+- **初回実装時のヒアリング（必須・一度だけ）**：この機能の初回実装時に、
+  エージェントは利用者へ「閾値を平均値からの割り出しにするか、
+  具体的な基準（固定値）を設けるか」を一度だけ尋ね、回答を
+  `config.activity_warning_threshold_mode` に設定する。尋ねるまでは
+  既定値（3000／1500）で暫定運用してよく、警告は通常通り出してよい。
+  ヒアリングを理由に導入の他の部分を止めてはならない。後から利用者が
+  考えを変えた場合は、その指示でモードを書き換える。
+- 利用者指示による上書き：利用者から指示があれば、導出値・固定値を
+  問わず、閾値・係数・モードをいつでも変更する。利用者の設定が常に
+  優先され、ベースラインの再計算で上書きしてはならない。変更は
+  config に書き、`thresholds_source` を `user_instruction` とする。
+- **警告の文言は定型文にしない。** 文言と、どの場面でどう切り出すかの
+  判断はエージェントの裁量であり、変数化・定型化してはならない
+  （利用者の明示指定）。パラメータにするのは数値と条件だけである。
+- 警告は助言のみである。利用者の作業を止めたり遅らせたりせず、
+  明示の指示に優先しない。疲労バンドの判定にも介入しない。
+
 ## 判断に迷った場合
 
 - 指標の同等性に確信が持てない場合は、同等とみなさず null とし、

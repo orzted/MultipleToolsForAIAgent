@@ -1,4 +1,15 @@
 {
+  "activity_warning_baseline_delta_factor": 0.25,
+  "activity_warning_baseline_min_days": 7,
+  "activity_warning_baseline_total_factor": 0.5,
+  "activity_warning_baseline_window_days": 28,
+  "activity_warning_condition_bands": [
+    "fatigued",
+    "critical"
+  ],
+  "activity_warning_step_delta_min": 1500,
+  "activity_warning_steps_total_min": 3000,
+  "activity_warning_threshold_mode": "fixed",
   "activity_weekly_intensity_goal_minutes": 150,
   "incident_flag_file": "~/workspace/dbm_link/supplementary-block-notified.txt",
   "key_check_day_of_month": 21,

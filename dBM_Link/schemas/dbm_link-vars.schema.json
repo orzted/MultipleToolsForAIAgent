@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The single variable store (schema id dBM_Link-vars/1) defined by dbm_link.json, section variable_store. The optional top-level 'activity' block is written only when the optional activity analysis capability (dbm_link.json, section activity_analysis) is enabled; stores without it remain valid.",
+  "description": "The single variable store (schema id dBM_Link-vars/1) defined by dbm_link.json, section variable_store. The optional top-level 'activity' block is written only when the optional activity analysis capability (dbm_link.json, section activity_analysis) is enabled; the optional top-level 'activity_warning' block holds the deduplication state and the effective step thresholds with their provenance of the optional activity warning capability (dbm_link.json, section activity_warning). Stores without either block remain valid.",
   "properties": {
     "activity": {
       "additionalProperties": false,
@@ -210,6 +210,50 @@
           "maxItems": 7,
           "type": [
             "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "activity_warning": {
+      "additionalProperties": false,
+      "properties": {
+        "effective_step_delta_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "effective_steps_total_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "last_warned_date": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_warned_steps": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "thresholds_source": {
+          "enum": [
+            "baseline_derived",
+            "fixed_config",
+            "provisional_default",
+            "user_instruction",
+            null
+          ],
+          "type": [
+            "string",
             "null"
           ]
         }

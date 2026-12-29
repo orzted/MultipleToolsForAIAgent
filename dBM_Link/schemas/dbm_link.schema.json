@@ -354,6 +354,455 @@
       ],
       "type": "object"
     },
+    "activity_warning": {
+      "additionalProperties": false,
+      "properties": {
+        "activation": {
+          "additionalProperties": false,
+          "properties": {
+            "condition": {
+              "type": "string"
+            },
+            "when_disabled": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "condition",
+            "when_disabled"
+          ],
+          "type": "object"
+        },
+        "deduplication": {
+          "additionalProperties": false,
+          "properties": {
+            "mechanism": {
+              "type": "string"
+            },
+            "reset": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "mechanism",
+            "reset"
+          ],
+          "type": "object"
+        },
+        "kind": {
+          "const": "optional_capability",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "non_interference": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "steps_source": {
+          "type": "string"
+        },
+        "threshold_policy": {
+          "additionalProperties": false,
+          "properties": {
+            "applies_to": {
+              "type": "string"
+            },
+            "first_run_consultation": {
+              "additionalProperties": false,
+              "properties": {
+                "procedure": {
+                  "type": "string"
+                },
+                "provisional_operation": {
+                  "type": "string"
+                },
+                "record": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "procedure",
+                "provisional_operation",
+                "record"
+              ],
+              "type": "object"
+            },
+            "mode": {
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string"
+                },
+                "default": {
+                  "enum": [
+                    "baseline_derived",
+                    "fixed"
+                  ],
+                  "type": "string"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "config_key",
+                "default",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "modes": {
+              "additionalProperties": false,
+              "properties": {
+                "baseline_derived": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "derivation": {
+                      "type": "string"
+                    },
+                    "factors": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "delta_factor": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "config_key": {
+                              "type": "string"
+                            },
+                            "default": {
+                              "exclusiveMinimum": 0,
+                              "type": "number"
+                            },
+                            "meaning": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "config_key",
+                            "default",
+                            "meaning"
+                          ],
+                          "type": "object"
+                        },
+                        "total_factor": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "config_key": {
+                              "type": "string"
+                            },
+                            "default": {
+                              "exclusiveMinimum": 0,
+                              "type": "number"
+                            },
+                            "meaning": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "config_key",
+                            "default",
+                            "meaning"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "total_factor",
+                        "delta_factor"
+                      ],
+                      "type": "object"
+                    },
+                    "floors": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "meaning": {
+                          "type": "string"
+                        },
+                        "step_delta_min": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "steps_total_min": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "steps_total_min",
+                        "step_delta_min",
+                        "meaning"
+                      ],
+                      "type": "object"
+                    },
+                    "inputs": {
+                      "type": "string"
+                    },
+                    "insufficient_data": {
+                      "type": "string"
+                    },
+                    "min_days": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "config_key": {
+                          "type": "string"
+                        },
+                        "default_days": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "meaning": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "config_key",
+                        "default_days",
+                        "meaning"
+                      ],
+                      "type": "object"
+                    },
+                    "recompute": {
+                      "type": "string"
+                    },
+                    "statistic": {
+                      "type": "string"
+                    },
+                    "window_days": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "config_key": {
+                          "type": "string"
+                        },
+                        "default_days": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "meaning": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "config_key",
+                        "default_days",
+                        "meaning"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "inputs",
+                    "statistic",
+                    "derivation",
+                    "insufficient_data",
+                    "recompute",
+                    "window_days",
+                    "min_days",
+                    "factors",
+                    "floors"
+                  ],
+                  "type": "object"
+                },
+                "fixed": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "meaning": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "meaning"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "baseline_derived",
+                "fixed"
+              ],
+              "type": "object"
+            },
+            "provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "meaning": {
+                  "type": "string"
+                },
+                "source_values": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "baseline_derived": {
+                      "type": "string"
+                    },
+                    "fixed_config": {
+                      "type": "string"
+                    },
+                    "provisional_default": {
+                      "type": "string"
+                    },
+                    "user_instruction": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provisional_default",
+                    "fixed_config",
+                    "baseline_derived",
+                    "user_instruction"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "meaning",
+                "source_values"
+              ],
+              "type": "object"
+            },
+            "user_override": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "applies_to",
+            "mode",
+            "modes",
+            "first_run_consultation",
+            "provenance",
+            "user_override"
+          ],
+          "type": "object"
+        },
+        "trigger": {
+          "additionalProperties": false,
+          "properties": {
+            "condition_bands": {
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string"
+                },
+                "default": {
+                  "items": {
+                    "enum": [
+                      "critical",
+                      "fatigued",
+                      "good",
+                      "normal"
+                    ],
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "config_key",
+                "default",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "match": {
+              "const": "all",
+              "type": "string"
+            },
+            "semantics": {
+              "type": "string"
+            },
+            "step_delta_min": {
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string"
+                },
+                "default_steps": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "config_key",
+                "default_steps",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "steps_total_min": {
+              "additionalProperties": false,
+              "properties": {
+                "config_key": {
+                  "type": "string"
+                },
+                "default_steps": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "config_key",
+                "default_steps",
+                "meaning"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "condition_bands",
+            "match",
+            "semantics",
+            "step_delta_min",
+            "steps_total_min"
+          ],
+          "type": "object"
+        },
+        "warning": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "evaluation_points": {
+              "type": "string"
+            },
+            "wording": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "evaluation_points",
+            "wording"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "activation",
+        "deduplication",
+        "kind",
+        "name",
+        "non_interference",
+        "purpose",
+        "steps_source",
+        "threshold_policy",
+        "trigger",
+        "warning"
+      ],
+      "type": "object"
+    },
     "config_bindings": {
       "additionalProperties": {
         "type": "string"
